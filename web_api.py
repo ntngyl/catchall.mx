@@ -115,6 +115,43 @@ def api_confirm():
     return jsonify({'domain': domain, 'results': results})
 
 
+@app.route('/api/check-address')
+def api_check_address():
+    """What happens to mail for one address at a domain, under its DNS rules. Nothing is stored."""
+    import hashlib
+    from routing import load_config, resolve
+
+    domain = (request.args.get('domain') or '').strip().lower().rstrip('.')[:253]
+    local = (request.args.get('address') or '').strip().lower()
+    if '@' in local:
+        local, _, at_domain = local.rpartition('@')
+        domain = domain or at_domain
+    if not domain or not local or len(local) > 64:
+        return jsonify({'error': 'Enter the part before the @, for example sales.'}), 400
+
+    ip = request.headers.get('X-Real-IP') or request.remote_addr or ''
+    rl_key = "rl:tools:" + hashlib.sha256(ip.encode()).hexdigest()[:16]
+    if r.incr(rl_key) == 1:
+        r.expire(rl_key, 3600)
+    if int(r.get(rl_key) or 0) > 120:
+        return jsonify({'error': 'Too many lookups from your connection. Please try again in an hour.'}), 429
+
+    cfg = load_config(domain)
+    address = f"{local}@{domain}"
+    if cfg.lookup_failed:
+        return jsonify({'address': address, 'ok': False, 'text': 'The DNS lookup failed. Please try again in a moment.'})
+    if not cfg.forward:
+        return jsonify({'address': address, 'ok': False, 'text': 'This domain has no catchall-forward record, so nothing is forwarded.'})
+    action, value = resolve(cfg, local)
+    texts = {
+        'blocked': 'Refused: it matches a catchall-block rule. The sender gets a bounce.',
+        'not-listed': 'Refused: the domain has an allow-list (catchall-only) and this address is not on it. The sender gets a bounce.',
+    }
+    if action == 'forward':
+        return jsonify({'address': address, 'ok': True, 'to': value, 'text': f'Forwarded to {value}.'})
+    return jsonify({'address': address, 'ok': False, 'text': texts.get(value, 'Refused by the domain\'s rules.')})
+
+
 @app.route('/api/send-test', methods=['POST'])
 def api_send_test():
     """Send a real test email to a made-up address at a confirmed domain.

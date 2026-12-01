@@ -53,6 +53,65 @@ def _issue(issues, level, text, fix=None):
     issues.append(item)
 
 
+def _delivery(domain, cfg, targets, values):
+    """Why mail might not be arriving, from what the server knows right now.
+
+    Reads only counters and holding areas that exist anyway (rate limits, mail waiting
+    for confirmation, quarantine). Nothing new is recorded.
+    """
+    from datetime import datetime
+    from routing import queue_name, mailbox_hash
+    out = []
+    add = lambda level, text, fix=None: out.append({k: v for k, v in
+                                                     (('level', level), ('text', text), ('fix', fix)) if v})
+    today = datetime.now().strftime('%Y-%m-%d')
+    hour = datetime.now().strftime('%Y-%m-%d-%H')
+
+    # Daily limit for the domain (same rules as the policy daemon)
+    raw = next((t.split('=', 1)[1].strip() for t in values if t.startswith('catchall-limit=')), '')
+    limit = max(1, min(int(raw), 500)) if raw.isdigit() else 100
+    used = int(r.get(f"limit:{domain}:{today}") or 0)
+    if used >= limit:
+        add('error', f"Today's limit is used up: {used} of {limit} emails. Further mail today gets a "
+                     "'try again later' answer; most senders retry for a few days, so it usually arrives tomorrow.",
+            'Raise the limit with a catchall-limit= record (up to 500 a day).' if limit < 500 else None)
+    elif used >= limit * 0.8:
+        add('warning', f"{used} of today's {limit} emails used. Near the limit, mail is turned away until tomorrow.",
+            'Raise the limit with a catchall-limit= record (up to 500 a day).' if limit < 500 else None)
+    else:
+        add('success', f"{used} of today's {limit} emails used.")
+
+    for t in targets:
+        a = t['address']
+        mbox = mailbox_hash(a)
+        if int(r.get(f"limit:mbox:{mbox}:{today}") or 0) >= 500:
+            add('error', f"{a} has received 500 forwarded emails today across all its domains, the most per mailbox. More arrive tomorrow.")
+        elif int(r.get(f"limit:mbox:{mbox}:hour:{hour}") or 0) >= 120:
+            add('warning', f"{a} has received 120 forwarded emails this hour, the most per mailbox. Mail is accepted again next hour.")
+        if t.get('declined'):
+            add('error', f"{a} clicked Block for this domain, so its mail is dropped.",
+                'Forward to a different address, or contact us if the block was a mistake.')
+        elif not t.get('confirmed'):
+            held = r.llen(f"queue:{queue_name(domain, a, cfg.forward)}")
+            if held:
+                add('warning', f"{held} email{'s are' if held > 1 else ' is'} waiting for {a} to confirm. "
+                               + ("They are" if held > 1 else "It is") + " delivered as soon as the link is clicked, or deleted after 24 hours.")
+
+    quarantined = r.llen(f"quarantine:{domain}")
+    if quarantined:
+        add('warning', f"{quarantined} email{'s were' if quarantined > 1 else ' was'} held back as likely spam in the past week: "
+                       "the sender could not be verified and the message looked like spam.",
+            'If you expect mail that gets caught, catchall-spam=off forwards everything.')
+    spam = next((t.split('=', 1)[1].strip() for t in values if t.startswith('catchall-spam=')), '')
+    if spam == 'strict':
+        add('info', 'The spam filter is set to strict, so borderline mail is dropped.', 'Use catchall-spam=moderate to let more through.')
+
+    if any(t['address'].lower().endswith(('@gmail.com', '@googlemail.com')) for t in targets):
+        add('info', "Testing from the same Gmail account you forward to? Gmail files mail you sent to yourself under Sent, "
+                    "not the inbox. Send from another account, or use the test button.")
+    return out
+
+
 def _check_mx(res, domain, result, issues):
     try:
         answers = sorted(res.resolve(domain, 'MX'), key=lambda m: m.preference)
@@ -373,6 +432,7 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
                 })
             if result['targets'] and not all(t['confirmed'] for t in result['targets']):
                 result['verified'] = False
+            result['delivery'] = _delivery(domain, cfg, result['targets'], _txt_values(res, domain))
         except Exception:
             pass
     elif forward_ok:

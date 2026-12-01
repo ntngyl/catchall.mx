@@ -106,6 +106,12 @@
         .result-item .fix b { color: var(--ink); font-weight: 600; }
         .result-item.summary { font-weight: 600; }
         .result-item.confirm { grid-template-columns: 0 1fr; gap: 0; }
+        .result-item.delivery { grid-template-columns: 0 1fr; gap: 0; }
+        .result-item .dl { display: grid; grid-template-columns: 22px 1fr; gap: 8px; margin-top: 10px; font-size: 14.5px; }
+        .result-item .dl.error .ic { color: var(--bad); } .result-item .dl.warning .ic { color: var(--warn); } .result-item .dl.success .ic { color: var(--good); }
+        .addr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+        .addr-row input { flex: 0 1 160px; min-width: 0; padding: 8px 10px; font: 14px var(--mono); border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+        .addr-row .at { color: var(--soft); font-size: 14px; } .addr-row .btn.small { margin-top: 0; }
         .confirm-msg { margin-top: 8px; font-size: 14px; color: var(--soft); }
         .confirm-msg.good { color: var(--good); } .confirm-msg.bad { color: var(--bad); }
 
@@ -506,6 +512,18 @@
                             `<button class="btn small" id="send-confirm">Send confirmation email</button><div id="confirm-out"></div></div></div>`;
                     }
 
+                    // Mail not arriving? What the server sees for this domain right now
+                    if (data.status === 'ready') {
+                        html += `<div class="result-item delivery"><div></div><div><b>Mail not arriving?</b>` +
+                            `<span class="fix">What we can see for ${esc(data.domain)} right now, and a check for any one address.</span>` +
+                            (data.delivery || []).map((d) => {
+                                const k = ICONS[d.level] ? d.level : 'info';
+                                return `<div class="dl ${k}">${ICONS[k]}<div>${esc(d.text)}${d.fix ? `<span class="fix">${esc(d.fix)}</span>` : ''}</div></div>`;
+                            }).join('') +
+                            `<div class="addr-row"><input type="text" id="addr-input" placeholder="sales" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Address to check">` +
+                            `<span class="mono at">@${esc(data.domain)}</span><button class="btn small" id="addr-btn">Check address</button></div><div id="addr-out"></div></div></div>`;
+                    }
+
                     const kind = data.status === 'ready' ? 'success' : (data.status === 'blocked' ? 'error' : 'warning');
                     html += item(kind, esc(data.message), kind + ' summary');
                 }
@@ -513,6 +531,23 @@
                 resultsDiv.innerHTML = html;
                 const sendBtn = document.getElementById('send-confirm');
                 if (sendBtn) sendBtn.onclick = () => sendConfirmation(data.domain, sendBtn, document.getElementById('confirm-out'));
+                const addrBtn = document.getElementById('addr-btn');
+                if (addrBtn) {
+                    const addrIn = document.getElementById('addr-input'), addrOut = document.getElementById('addr-out');
+                    const go = async () => {
+                        const a = addrIn.value.trim();
+                        if (!a) { addrIn.focus(); return; }
+                        addrBtn.disabled = true;
+                        try {
+                            const x = await (await fetch(`/api/check-address?domain=${encodeURIComponent(data.domain)}&address=${encodeURIComponent(a)}`)).json();
+                            addrOut.innerHTML = x.error ? `<div class="confirm-msg bad">${esc(x.error)}</div>`
+                                : `<div class="confirm-msg ${x.ok ? 'good' : 'bad'}"><span class="mono">${esc(x.address)}</span>: ${esc(x.text)}</div>`;
+                        } catch (e) { addrOut.innerHTML = '<div class="confirm-msg bad">The check did not go through. Please try again.</div>'; }
+                        finally { addrBtn.disabled = false; }
+                    };
+                    addrBtn.onclick = go;
+                    addrIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); go(); } });
+                }
                 const testBtn = document.getElementById('send-test');
                 if (testBtn) testBtn.onclick = () => sendTest(data.domain, testBtn, document.getElementById('test-out'));
                 if (data.domain && !data.error) {
