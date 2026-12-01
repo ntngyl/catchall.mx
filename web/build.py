@@ -691,7 +691,7 @@ def build_guides():
                         <p>{txt_intro}</p>
                         {fields(txt_rows)}</li>
                     <li><b>Check it and confirm once.</b>
-                        <p>Enter the domain below. When both records are right, a button appears that emails a confirmation link to your inbox. Click the link and forwarding starts. The confirmation exists so nobody can point a domain at your address and flood you.</p>
+                        <p>Enter the domain below. When both records are right, a button appears that emails a confirmation link to your inbox. Click the link and forwarding starts. The confirmation exists so nobody can point a domain at your address and flood you. Setting up several domains? <a href="/confirm/">Confirm them all with one email</a>.</p>
                         <div class="field-row"><input type="text" id="check-domain" placeholder="yourdomain.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Your domain"><button class="btn" id="check-go">Check</button></div></li>
                 </ol>'''
         body += sec('The catchall.mx steps' if n else 'The steps', steps, f'What to click and type at {esc(short)}.')
@@ -865,7 +865,7 @@ OURS = {
     'Setup': '1 MX record and 1 TXT record',
     'DNS provider': 'Any',
     'Where settings live': 'In your own DNS, as TXT records. That means the destination address is publicly visible in DNS.',
-    'Confirmation': 'A mailbox confirms once by email; later domains start straight away',
+    'Confirmation': 'One email confirms each domain, or many domains at once',
     'Mail and logs': 'Mail is not kept after delivery. Mail for an unconfirmed mailbox waits up to 24 hours. Logs are kept 7 days at most.',
     'Source code': 'Open source (MIT)',
     'Extras': 'Block and allow lists, optional DKIM signing as your domain, record builder',
@@ -1061,7 +1061,7 @@ Facts on this page were last reviewed on {CHECKED}.
 3. Add a TXT record on the domain itself (host `@`): value `catchall-forward=you@example.com`, using the inbox that should receive the mail.
 4. Open {SITE}/ and check the domain. When both records are found, a button sends a confirmation email to that inbox. Click the link in it. Forwarding starts immediately.
 
-The confirmation exists so that nobody can point a domain at someone else's mailbox. A mailbox confirms once: after it has confirmed one domain, further domains pointing at it start immediately and the mailbox receives a notice with a Block link (at most 10 such domains per mailbox per day; beyond that, normal confirmation). The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
+The confirmation exists so that nobody can point a domain at someone else's mailbox. Someone with many domains can list them at {SITE}/confirm/ and confirm them all with one email; the link confirms exactly the listed domains. A mailbox receives at most five confirmation emails a day. The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
 
 To stop using the service, delete the two records. There is no account to close.
 
@@ -1132,8 +1132,84 @@ def build_sitemap():
     build_llms()
 
 
+# ------------------------------------------------------------------ confirm many domains at once
+
+CONFIRM_JS = """
+        <script>
+        (function () {
+            const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+                (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            const TEXT = {
+                sent: ['good', 'Listed in the email to'],
+                confirmed: ['good', 'Already confirmed for'],
+                recent: ['', 'An email went out a few minutes ago to'],
+                limit: ['bad', "Today's confirmation emails are used up for"],
+                declined: ['bad', 'Blocked by'],
+                'not-ready': ['bad', 'Records not complete yet. Check it on the homepage.'],
+                invalid: ['bad', 'Not a domain name.'],
+                failed: ['bad', 'Could not send. Try again in a moment. Inbox:'],
+            };
+            const ta = document.getElementById('bulk-domains'), btn = document.getElementById('bulk-go'), out = document.getElementById('bulk-out');
+            const q = new URLSearchParams(location.search).get('domains');
+            if (q) ta.value = q.split(/[\\s,;]+/).join('\\n');
+            btn.addEventListener('click', async () => {
+                if (!ta.value.trim()) { ta.focus(); return; }
+                btn.disabled = true; btn.textContent = 'Checking…';
+                out.innerHTML = '<p class="soft">Reading DNS records for each domain…</p>';
+                try {
+                    const res = await fetch('/api/confirm-bulk', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                                 body: JSON.stringify({domains: ta.value})});
+                    const data = await res.json();
+                    if (data.error) { out.innerHTML = `<p style="color:var(--bad)">${esc(data.error)}</p>`; return; }
+                    const sent = [...new Set(data.results.filter((x) => x.state === 'sent').map((x) => x.address))];
+                    let h = sent.length ? `<div class="tip"><b>Check your inbox.</b> One email went to ${sent.map((a) => `<span class="mono">${esc(a)}</span>`).join(', ')}. Click <b>Accept all</b> in it. Look in spam too.</div>` : '';
+                    h += '<table>' + data.results.map((x) => {
+                        const t = TEXT[x.state] || TEXT.failed;
+                        const color = t[0] === 'good' ? 'var(--good)' : (t[0] === 'bad' ? 'var(--bad)' : 'var(--soft)');
+                        const who = x.address && !['not-ready', 'invalid'].includes(x.state) ? ` <span class="mono">${esc(x.address)}</span>` : '';
+                        return `<tr><td class="mono">${esc(x.domain)}</td><td style="color:${color}">${esc(t[1])}${who}</td></tr>`;
+                    }).join('') + '</table>';
+                    out.innerHTML = h;
+                } catch (e) {
+                    out.innerHTML = '<p style="color:var(--bad)">The request did not go through. Please try again.</p>';
+                } finally { btn.disabled = false; btn.textContent = 'Send one confirmation email'; }
+            });
+        })();
+        </script>"""
+
+CONFIRM_FORM = """
+                <textarea id="bulk-domains" rows="8" spellcheck="false" autocapitalize="none" aria-label="Your domains"
+                    style="width:100%;padding:12px 14px;font:15px var(--mono);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical"
+                    placeholder="example.com&#10;example.net&#10;my-side-project.dev"></textarea>
+                <p class="soft" style="margin-top:6px">One per line, or separated by spaces or commas. Up to 50 at a time.</p>
+                <div class="field-row"><button class="btn" id="bulk-go">Send one confirmation email</button></div>
+                <div id="bulk-out" style="margin-top:18px"></div>"""
+
+CONFIRM_HOW = """
+                <ul>
+                    <li>We check every domain's MX and TXT records. Domains that are not ready are listed, and left out.</li>
+                    <li>Each inbox that receives mail gets <b>one</b> email with the list. <b>Accept all</b> confirms those domains and no others; <b>Block all</b> refuses them.</li>
+                    <li>Domains that are already confirmed are skipped. The link works once, for 24 hours.</li>
+                    <li>An inbox gets at most five confirmation emails a day, so nobody can flood an address by pointing domains at it.</li>
+                </ul>"""
+
+
+def build_confirm():
+    crumb = [('catchall.mx', '/')]
+    body = head(crumb, 'Confirm many domains at once',
+                'Set up the two DNS records on every domain first. Then list them here: each inbox gets one email naming '
+                'exactly those domains, and one click confirms them all.')
+    body += sec('Your domains', CONFIRM_FORM, 'Each one must already point here.')
+    body += sec('How it works', CONFIRM_HOW)
+    body += CONFIRM_JS
+    page('confirm', 'Confirm Many Domains at Once: One Email, One Click',
+         'Set up catch-all forwarding on many domains, then confirm them all with a single email. Free, no account.',
+         body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Confirm many domains', '/confirm/')])])
+
+
 if __name__ == '__main__':
     build_tools()
+    build_confirm()
     build_guides()
     build_compare()
     build_articles()

@@ -64,9 +64,13 @@ def get_dns_config(domain):
                 except:
                     pass
     
-    except Exception as e:
-        logging.error(f"DNS lookup failed for {domain}: {e}")
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer) as e:
+        logging.info(f"No TXT records for {domain}: {e}")
         return None
+    except Exception as e:
+        # Timeout or SERVFAIL: the domain may well be configured; ask the sender to retry
+        logging.error(f"DNS lookup failed for {domain}: {e}")
+        return 'tempfail'
     
     return config if config['forward'] else None
 
@@ -186,6 +190,8 @@ async def process_request(req):
 
     # Get DNS configuration
     config = get_dns_config(domain)
+    if config == 'tempfail':
+        return "action=451 4.4.3 DNS lookup failed, try again later\n\n"
     if not config:
         logging.info(f"No valid config for {domain}")
         return "action=550 5.1.1 Domain not configured for catchall\n\n"

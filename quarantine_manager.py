@@ -12,6 +12,7 @@ import redis
 
 QUARANTINE_DIR = '/var/spool/catchall/quarantine'
 MAX_QUARANTINE_SIZE = 500
+KEEP_SECONDS = 7 * 86400          # privacy promise: held mail is gone after 7 days
 
 logging.basicConfig(
     filename='/var/log/catchall/quarantine.log',
@@ -22,13 +23,23 @@ logging.basicConfig(
 r = redis.Redis(decode_responses=True)
 
 
-def quarantine_email(domain, email_content, reason='spam', score=0):
+def _total_held():
+    """Number of held emails, counted from the per-domain lists (not the meta hashes)."""
+    total = 0
+    for k in r.scan_iter("quarantine:*", count=500):
+        if not k.startswith("quarantine:meta:"):
+            total += r.llen(k)
+    return total
+
+
+def quarantine_email(domain, email_content, reason='spam', score=0, target=None):
     """
     Store suspicious email to quarantine and track in Redis.
+    target is the mailbox it would have gone to, used if it is released.
     Returns email_id or None if quarantine full.
     """
     q_key = f"quarantine:{domain}"
-    total_size = sum(r.llen(f"quarantine:{d}") for d in r.keys("quarantine:*"))
+    total_size = _total_held()
 
     if total_size >= MAX_QUARANTINE_SIZE:
         logging.warning("Global quarantine full, dropping oldest")
@@ -40,10 +51,18 @@ def quarantine_email(domain, email_content, reason='spam', score=0):
 
     domain_dir = os.path.join(QUARANTINE_DIR, domain)
     os.makedirs(domain_dir, exist_ok=True)
+    try:
+        os.chmod(domain_dir, 0o2770)   # the pipe (nobody) writes, the web service (group) reads
+    except OSError:
+        pass
 
     email_path = os.path.join(domain_dir, f"{email_id}.eml")
-    with open(email_path, 'w') as f:
+    with open(email_path, 'w', encoding='utf-8', errors='surrogateescape') as f:
         f.write(email_content)
+    try:
+        os.chmod(email_path, 0o660)
+    except OSError:
+        pass
 
     # Track in Redis with metadata
     r.rpush(q_key, email_id)
@@ -53,8 +72,10 @@ def quarantine_email(domain, email_content, reason='spam', score=0):
         'score': str(score),
         'timestamp': str(int(time.time())),
         'status': 'pending',
+        'target': target or '',
     })
-    r.expire(q_key, 7 * 86400)
+    r.expire(f"quarantine:meta:{email_id}", KEEP_SECONDS + 86400)
+    r.expire(q_key, KEEP_SECONDS)
 
     logging.info(f"Quarantined {email_id} for {domain}: {reason} (score={score})")
     return email_id
@@ -83,6 +104,27 @@ def get_quarantined_emails(domain=None):
     return sorted(results, key=lambda x: x.get('timestamp', '0'), reverse=True)
 
 
+def release_target(email_id):
+    """Where a held email may go: the mailbox recorded when it was held, and only
+    if the domain's DNS still forwards there and that mailbox confirmed.
+    Returns (address, None) or (None, reason)."""
+    from routing import load_config, has_consent
+    meta = r.hgetall(f"quarantine:meta:{email_id}")
+    if not meta:
+        return None, "Email not found"
+    domain, target = meta.get('domain', ''), meta.get('target', '')
+    if not target:
+        return None, "This email was held before its destination was recorded; it cannot be released."
+    cfg = load_config(domain)
+    if cfg.lookup_failed:
+        return None, "Could not read the domain's DNS. Try again in a minute."
+    if target.lower() not in [t.lower() for t in cfg.targets()]:
+        return None, "The domain no longer forwards to the address this email was meant for."
+    if not has_consent(domain, target, cfg.forward):
+        return None, "That mailbox has not confirmed this domain."
+    return target, None
+
+
 def release_email(email_id, forward_to):
     """Release a quarantined email and forward it."""
     meta = r.hgetall(f"quarantine:meta:{email_id}")
@@ -95,7 +137,7 @@ def release_email(email_id, forward_to):
     if not os.path.exists(email_path):
         return False, "Email file missing"
 
-    with open(email_path, 'r') as f:
+    with open(email_path, 'r', encoding='utf-8', errors='surrogateescape') as f:
         email_content = f.read()
 
     # Forward via existing forwarder
@@ -139,7 +181,7 @@ def get_email_content(email_id):
     domain = meta.get('domain', '')
     email_path = os.path.join(QUARANTINE_DIR, domain, f"{email_id}.eml")
     if os.path.exists(email_path):
-        with open(email_path, 'r') as f:
+        with open(email_path, 'r', encoding='utf-8', errors='replace') as f:
             return f.read()
     return None
 
@@ -153,14 +195,25 @@ def _drop_oldest():
 
 
 def cleanup_expired():
-    """Remove quarantined emails older than 7 days."""
-    cutoff = time.time() - 7 * 86400
-    all_emails = get_quarantined_emails()
-    for meta in all_emails:
-        ts = int(meta.get('timestamp', 0))
-        if ts < cutoff:
-            delete_email(meta['email_id'])
-            logging.info(f"Cleaned up expired quarantine {meta['email_id']}")
+    """Remove held emails older than 7 days. Goes by the files on disk, so an
+    email whose Redis entry expired first is still removed."""
+    cutoff = time.time() - KEEP_SECONDS
+    if not os.path.isdir(QUARANTINE_DIR):
+        return
+    for d in os.listdir(QUARANTINE_DIR):
+        path = os.path.join(QUARANTINE_DIR, d)
+        if not os.path.isdir(path):
+            continue
+        for name in os.listdir(path):
+            f = os.path.join(path, name)
+            if name.endswith('.eml') and os.path.getmtime(f) < cutoff:
+                eid = name[:-4]
+                os.remove(f)
+                r.lrem(f"quarantine:{d}", 0, eid)
+                r.delete(f"quarantine:meta:{eid}")
+                logging.info(f"Cleaned up expired quarantine {eid}")
+        if not os.listdir(path):
+            os.rmdir(path)
 
 
 if __name__ == '__main__':

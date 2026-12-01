@@ -418,7 +418,7 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
                    "below and click the link in it (check the spam folder).")
         # Confirmation state of every destination, for the "send confirmation" button
         try:
-            from routing import parse_txt, has_consent, queue_name
+            from routing import parse_txt, has_consent, queue_name, is_blocked
             cfg = parse_txt(_txt_values(res, domain))
             active = result['verified']
             result['targets'] = []
@@ -428,7 +428,7 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
                     'address': t,
                     'confirmed': confirmed,
                     'pending': bool(not confirmed and r.exists(f"verify:{queue_name(domain, t, cfg.forward)}")),
-                    'declined': bool(r.exists(f"block:{domain}:{t}")),
+                    'declined': is_blocked(domain, t),
                 })
             if result['targets'] and not all(t['confirmed'] for t in result['targets']):
                 result['verified'] = False

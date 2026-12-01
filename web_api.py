@@ -38,6 +38,32 @@ def add_shared_stylesheet(response):
     return response
 r = redis.Redis(decode_responses=True)
 
+
+def _domain_arg(raw):
+    """A well-formed domain name, or '' (so nothing odd is ever echoed into a page)."""
+    from dns_check import clean_domain, DOMAIN_RE
+    d = clean_domain(raw or '')
+    return d if d and len(d) <= 253 and DOMAIN_RE.fullmatch(d) else ''
+
+
+def _over_limit(name, per_hour):
+    """Per-visitor hourly counter; True once the visitor is past per_hour."""
+    import hashlib
+    ip = request.headers.get('X-Real-IP') or request.remote_addr or ''
+    key = f"rl:{name}:" + hashlib.sha256(ip.encode()).hexdigest()[:16]
+    n = r.incr(key)
+    if n == 1:
+        r.expire(key, 3600)
+    return n > per_hour
+
+
+def _mx_points_here(domain):
+    try:
+        return any(str(mx.exchange).rstrip('.').lower() == 'mail.catchall.mx'
+                   for mx in dns.resolver.resolve(domain, 'MX'))
+    except Exception:
+        return False
+
 @app.route('/api/check-dns')
 def check_dns():
     """Check domain DNS configuration and name the specific mistake, if any"""
@@ -113,6 +139,30 @@ def api_confirm():
     logging.info(f"Confirmation requested from the website for {domain}: "
                  f"{[x['state'] for x in results]}")
     return jsonify({'domain': domain, 'results': results})
+
+
+@app.route('/api/confirm-bulk', methods=['POST'])
+def api_confirm_bulk():
+    """One confirmation email per mailbox for many domains at once.
+
+    Each listed domain must already point here; the email names exactly those
+    domains, and its link confirms those and no others.
+    """
+    import re as _re
+    from verification import request_bulk_confirmation, BULK_MAX_DOMAINS
+
+    data = request.get_json(silent=True) or {}
+    raw = data.get('domains') or ''
+    if isinstance(raw, list):
+        raw = ' '.join(str(x) for x in raw)
+    names = [x for x in _re.split(r'[\s,;]+', str(raw)[:20000]) if x]
+    if not names:
+        return jsonify({'error': 'Enter at least one domain.'}), 400
+    if len(names) > BULK_MAX_DOMAINS:
+        return jsonify({'error': f'At most {BULK_MAX_DOMAINS} domains at a time.'}), 400
+    if _over_limit('bulk', 5):
+        return jsonify({'error': 'Too many requests from your connection. Please try again in an hour.'}), 429
+    return jsonify({'results': request_bulk_confirmation(names)})
 
 
 @app.route('/api/check-address')
@@ -229,6 +279,10 @@ def api_dkim():
 
     ok, info = get_dns_record(domain)
     if not ok and request.args.get('generate') == '1':
+        if _over_limit('dkimgen', 10):
+            return jsonify({'error': 'Too many new keys from your connection. Please try again in an hour.'}), 429
+        if not _mx_points_here(domain):
+            return jsonify({'error': 'Point the domain\'s MX record to mail.catchall.mx first; the key is made after that.'}), 400
         ok, info = generate_dkim_key(domain)
 
     matches, problem = False, None
@@ -251,7 +305,7 @@ def api_dkim():
 def dkim_setup():
     """Generate DKIM key and show DNS record to add"""
 
-    domain = request.args.get('domain', '').lower().strip()
+    domain = _domain_arg(request.args.get('domain', ''))
 
     if not domain:
         return """
@@ -282,8 +336,15 @@ def dkim_setup():
 </html>
 """
 
-    # Generate DKIM key
-    success, result = generate_dkim_key(domain)
+    # Generate DKIM key (an existing key is returned as it is)
+    success, result = get_dns_record(domain)
+    if not success:
+        if _over_limit('dkimgen', 10):
+            success, result = False, 'Too many new keys from your connection. Please try again in an hour.'
+        elif not _mx_points_here(domain):
+            success, result = False, "Point the domain's MX record to mail.catchall.mx first; the key is made after that."
+        else:
+            success, result = generate_dkim_key(domain)
 
     if not success:
         return f"""
@@ -300,7 +361,7 @@ def dkim_setup():
 <body>
     <h1>DKIM Setup Error</h1>
     <div class="error">
-        <p>{result}</p>
+        <p>{html_escape(str(result))}</p>
     </div>
     <p><a href="/dkim/setup">Try again</a></p>
 </body>
@@ -398,7 +459,7 @@ def dkim_setup():
 def dkim_verify():
     """Verify DKIM DNS record and enable signing"""
 
-    domain = request.args.get('domain', '').lower().strip()
+    domain = _domain_arg(request.args.get('domain', ''))
 
     if not domain:
         return """
@@ -444,7 +505,7 @@ def dkim_verify():
     <div class="success">
         <div class="icon"></div>
         <h1>DKIM Enabled!</h1>
-        <p>{message}</p>
+        <p>{html_escape(str(message))}</p>
         <p style="margin-top: 20px; color: #666;">
             All emails forwarded from <strong>*@{domain}</strong> will now be signed with DKIM.
         </p>
@@ -473,7 +534,7 @@ def dkim_verify():
     <div class="error">
         <div class="icon"></div>
         <h1>Verification Failed</h1>
-        <p>{message}</p>
+        <p>{html_escape(str(message))}</p>
         <p style="margin-top: 20px; color: #666;">
             DNS propagation can take up to 24 hours. Please try again later.
         </p>
@@ -516,11 +577,18 @@ def verify_route(domain):
     success, message = verify_domain_token(domain, token, action)
 
     shown = domain.split('~')[0]
+    if domain == 'bulk':
+        shown = ''
     if success and action == 'block':
         title, tone = 'Blocked', 'bad'
         steps = ('<p class="soft">Nothing from this domain will be sent to your address. '
                  'If it was used to send you unwanted mail, you can also <a href="/report">report it</a>.</p>')
         button = '<a class="btn" href="/">Go to catchall.mx</a>'
+    elif success and not shown:
+        title, tone = 'Forwarding is on', 'good'
+        steps = ('<p class="soft">To try it, check any of these domains on catchall.mx and click '
+                 '"Send me a test email", or send to an address at one of them from a different mailbox.</p>')
+        button = '<a class="btn" href="/">Check a domain</a>'
     elif success:
         title, tone = 'Forwarding is on', 'good'
         steps = (f'<p class="soft">To try it, send an email to any address at {html_escape(shown)} from a different '
@@ -531,7 +599,8 @@ def verify_route(domain):
         title, tone = 'This link did not work', 'bad'
         steps = ('<p class="soft">Confirmation links work once and expire after 24 hours. '
                  'Check the domain again to see its current state or to send a new link.</p>')
-        button = f'<a class="btn" href="/?domain={html_escape(shown)}">Check the domain</a>'
+        button = (f'<a class="btn" href="/?domain={html_escape(shown)}">Check the domain</a>' if shown
+                  else '<a class="btn" href="/confirm/">Confirm your domains again</a>')
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -577,7 +646,7 @@ def report_abuse():
     POST: Submit abuse report and auto-block domain.
     """
     if request.method == 'GET':
-        domain = request.args.get('domain', '')
+        domain = _domain_arg(request.args.get('domain', ''))
         return f"""
 <!DOCTYPE html>
 <html>
@@ -597,7 +666,7 @@ def report_abuse():
     <h1>Report Abuse</h1>
     <div class="notice">
         <p><strong>Use this form to report spam or abuse from a domain using CatchAll.mx.</strong></p>
-        <p>We will investigate and block the domain if violations are confirmed.</p>
+        <p>We review every report and block domains that are used for abuse.</p>
     </div>
     <form method="post" action="/report">
         <label>Domain using CatchAll.mx:</label>
@@ -627,13 +696,16 @@ def report_abuse():
 """
 
     # POST handler
-    domain = request.form.get('domain', '').lower().strip()
-    reporter = request.form.get('reporter', '').strip()
-    abuse_type = request.form.get('type', 'other')
-    details = request.form.get('details', '')
+    domain = _domain_arg(request.form.get('domain', ''))
+    one_line = lambda v, n: ' '.join((v or '').split())[:n]   # no newlines in logs or the review list
+    reporter = one_line(request.form.get('reporter', ''), 200)
+    abuse_type = one_line(request.form.get('type', 'other'), 40)
+    details = one_line(request.form.get('details', ''), 1000)
 
     if not domain:
-        return jsonify({'error': 'Domain is required'}), 400
+        return jsonify({'error': 'Enter the domain name, for example example.com.'}), 400
+    if _over_limit('report', 5):
+        return jsonify({'error': 'Too many reports from your connection. Please try again in an hour.'}), 429
 
     # Validate domain is actually using our service
     try:
@@ -659,14 +731,12 @@ def report_abuse():
 </body></html>
 """, 400
 
-    # Block the domain in Redis
-    block_key = f"abuse_block:{domain}"
-    r.setex(block_key, 30 * 86400, f"{abuse_type}:{reporter}:{details[:200]}")
-
-    # Also mark as bounce block for consistency
-    r.setex(f"bounce_block:{domain}", 30 * 86400, f"abuse_report:{abuse_type}")
-
-    logging.warning(f"ABUSE REPORT: {domain} | type={abuse_type} | reporter={reporter} | details={details[:200]}")
+    # Queue the report for review (shown on /quarantine); blocking is a manual decision
+    import json, time as _t
+    r.lpush("abuse:reports", json.dumps({'domain': domain, 'type': abuse_type, 'reporter': reporter,
+                                         'details': details, 'at': int(_t.time())}))
+    r.ltrim("abuse:reports", 0, 499)
+    logging.warning(f"ABUSE REPORT: {domain} | type={abuse_type}")
 
     return f"""
 <!DOCTYPE html>
@@ -683,7 +753,7 @@ def report_abuse():
     <div class="success">
         <h1>Report Submitted</h1>
         <p>Thank you. We have received your report for <strong>{domain}</strong>.</p>
-        <p>The domain has been temporarily blocked pending investigation.</p>
+        <p>We review every report. Domains used for abuse are blocked.</p>
         <a href="https://catchall.mx" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#667eea;color:white;text-decoration:none;border-radius:6px;">Back to CatchAll.mx</a>
     </div>
 </body>
@@ -706,11 +776,11 @@ def quarantine_dashboard():
         time_str = __import__('datetime').datetime.fromtimestamp(ts).strftime('%Y-%m-%d %H:%M')
         rows += f"""
         <tr>
-            <td>{email.get('domain', '')}</td>
-            <td>{email.get('reason', '')}</td>
-            <td>{email.get('score', '0')}</td>
+            <td>{html_escape(email.get('domain', ''))}</td>
+            <td>{html_escape(email.get('reason', ''))}</td>
+            <td>{html_escape(email.get('score', '0'))}</td>
             <td>{time_str}</td>
-            <td>{email.get('status', 'pending')}</td>
+            <td>{html_escape(email.get('status', 'pending'))}</td>
             <td>
                 <a href="/quarantine/view?id={email['email_id']}" target="_blank">View</a>
                 <form method="post" action="/quarantine/release" style="display:inline;">
@@ -727,6 +797,20 @@ def quarantine_dashboard():
 
     if not rows:
         rows = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#666;">No quarantined emails.</td></tr>'
+
+    # Abuse reports from /report, newest first, for review
+    import json as _json, datetime as _dt
+    reports = ''
+    for raw in r.lrange("abuse:reports", 0, 49):
+        try:
+            x = _json.loads(raw)
+        except ValueError:
+            continue
+        when = _dt.datetime.fromtimestamp(int(x.get('at', 0))).strftime('%Y-%m-%d %H:%M')
+        reports += (f"<tr><td>{html_escape(x.get('domain', ''))}</td><td>{html_escape(x.get('type', ''))}</td>"
+                    f"<td>{when}</td><td>{html_escape(x.get('reporter', ''))}</td><td>{html_escape(x.get('details', ''))}</td></tr>")
+    if not reports:
+        reports = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#666;">No reports.</td></tr>'
 
     return f"""
 <!DOCTYPE html>
@@ -753,7 +837,7 @@ def quarantine_dashboard():
     <h1>Quarantine Dashboard</h1>
     <div class="filter">
         <form method="get" action="/quarantine">
-            <input type="text" name="domain" placeholder="Filter by domain..." value="{domain_filter}">
+            <input type="text" name="domain" placeholder="Filter by domain..." value="{html_escape(domain_filter)}">
             <button type="submit">Filter</button>
             <a href="/quarantine" style="margin-left:10px;color:#667eea;">Clear</a>
         </form>
@@ -772,6 +856,12 @@ def quarantine_dashboard():
         <tbody>
             {rows}
         </tbody>
+    </table>
+    <h2 style="margin-top:40px">Abuse reports</h2>
+    <p style="color:#666">From the public report form. Nothing is blocked automatically; block a domain or address with abuse.py after checking.</p>
+    <table>
+        <thead><tr><th>Domain</th><th>Type</th><th>Time</th><th>Reporter</th><th>Details</th></tr></thead>
+        <tbody>{reports}</tbody>
     </table>
     <p style="margin-top:30px;color:#666;">
         <a href="https://catchall.mx">Back to CatchAll.mx</a>
@@ -820,32 +910,12 @@ def quarantine_release():
     if not email_id:
         return jsonify({'error': 'Email ID required'}), 400
 
-    # Try to get forward address from the quarantined email headers
-    content = get_email_content(email_id)
-    forward_to = None
-    if content:
-        for line in content.split('\n'):
-            if line.lower().startswith('x-original-to:') or line.lower().startswith('to:'):
-                forward_to = line.split(':', 1)[1].strip()
-                break
-
-    if not forward_to or '@' not in forward_to:
-        # Try to get from DNS
-        meta = r.hgetall(f"quarantine:meta:{email_id}")
-        if meta:
-            domain = meta.get('domain', '')
-            try:
-                answers = dns.resolver.resolve(domain, 'TXT')
-                for rdata in answers:
-                    txt = str(rdata).strip('"')
-                    if txt.startswith('catchall-forward='):
-                        forward_to = txt.split('=', 1)[1]
-                        break
-            except:
-                pass
-
+    # Only to the mailbox recorded when the email was held, never an address
+    # taken from the message itself (the sender wrote those headers)
+    from quarantine_manager import release_target
+    forward_to, why = release_target(email_id)
     if not forward_to:
-        return jsonify({'error': 'Could not determine forward address'}), 400
+        return jsonify({'error': why}), 400
 
     success, message = release_email(email_id, forward_to)
     if success:
@@ -853,7 +923,7 @@ def quarantine_release():
 <!DOCTYPE html>
 <html><body style="font-family:sans-serif;max-width:600px;margin:50px auto;padding:20px;">
 <h1 style="color:#2e7d32;">Released</h1>
-<p>Email released and forwarded to <strong>{forward_to}</strong>.</p>
+<p>Email released and forwarded to <strong>{html_escape(forward_to)}</strong>.</p>
 <a href="/quarantine">Back</a>
 </body></html>
 """
@@ -862,7 +932,7 @@ def quarantine_release():
 <!DOCTYPE html>
 <html><body style="font-family:sans-serif;max-width:600px;margin:50px auto;padding:20px;">
 <h1 style="color:#c62828;">Failed</h1>
-<p>Could not release email: {message}</p>
+<p>Could not release email: {html_escape(str(message))}</p>
 <a href="/quarantine">Back</a>
 </body></html>
 """, 500
@@ -890,7 +960,7 @@ def quarantine_delete():
 <!DOCTYPE html>
 <html><body style="font-family:sans-serif;max-width:600px;margin:50px auto;padding:20px;">
 <h1 style="color:#c62828;">Failed</h1>
-<p>Could not delete email: {message}</p>
+<p>Could not delete email: {html_escape(str(message))}</p>
 <a href="/quarantine">Back</a>
 </body></html>
 """, 500

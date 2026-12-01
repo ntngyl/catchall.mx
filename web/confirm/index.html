@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Confirm Many Domains at Once: One Email, One Click</title>
+    <meta name="description" content="Set up catch-all forwarding on many domains, then confirm them all with a single email. Free, no account.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://catchall.mx/confirm/">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://catchall.mx/confirm/">
+    <meta property="og:title" content="Confirm Many Domains at Once: One Email, One Click">
+    <meta property="og:description" content="Set up catch-all forwarding on many domains, then confirm them all with a single email. Free, no account.">
+    <meta property="og:image" content="https://catchall.mx/og-image.png">
+    <meta property="og:site_name" content="CatchAll.mx">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
+    <link rel="stylesheet" href="/site.css?v=6">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Confirm many domains", "item": "https://catchall.mx/confirm/"}]}</script>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap">
+            <a class="logo" href="/"><i></i>catchall.mx</a>
+            <nav><a href="/#setup">How it works</a><a href="/guides/">Setup guides</a><a href="/tools/">DNS tools</a><a href="/blog/">Blog</a><a class="cta" href="/setup/">Record builder</a></nav>
+        </div>
+    </header>
+    <main>
+        <section class="head"><div class="wrap">
+            <p class="crumbs"><a href="/">catchall.mx</a></p>
+            <h1>Confirm many domains at once</h1>
+            <p class="lede">Set up the two DNS records on every domain first. Then list them here: each inbox gets one email naming exactly those domains, and one click confirms them all.</p>
+
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Your domains<small>Each one must already point here.</small></h2>
+            <div class="body">
+
+                <textarea id="bulk-domains" rows="8" spellcheck="false" autocapitalize="none" aria-label="Your domains"
+                    style="width:100%;padding:12px 14px;font:15px var(--mono);border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);resize:vertical"
+                    placeholder="example.com&#10;example.net&#10;my-side-project.dev"></textarea>
+                <p class="soft" style="margin-top:6px">One per line, or separated by spaces or commas. Up to 50 at a time.</p>
+                <div class="field-row"><button class="btn" id="bulk-go">Send one confirmation email</button></div>
+                <div id="bulk-out" style="margin-top:18px"></div>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>How it works</h2>
+            <div class="body">
+
+                <ul>
+                    <li>We check every domain's MX and TXT records. Domains that are not ready are listed, and left out.</li>
+                    <li>Each inbox that receives mail gets <b>one</b> email with the list. <b>Accept all</b> confirms those domains and no others; <b>Block all</b> refuses them.</li>
+                    <li>Domains that are already confirmed are skipped. The link works once, for 24 hours.</li>
+                    <li>An inbox gets at most five confirmation emails a day, so nobody can flood an address by pointing domains at it.</li>
+                </ul>
+            </div>
+        </div></section>
+        <script>
+        (function () {
+            const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g,
+                (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            const TEXT = {
+                sent: ['good', 'Listed in the email to'],
+                confirmed: ['good', 'Already confirmed for'],
+                recent: ['', 'An email went out a few minutes ago to'],
+                limit: ['bad', "Today's confirmation emails are used up for"],
+                declined: ['bad', 'Blocked by'],
+                'not-ready': ['bad', 'Records not complete yet. Check it on the homepage.'],
+                invalid: ['bad', 'Not a domain name.'],
+                failed: ['bad', 'Could not send. Try again in a moment. Inbox:'],
+            };
+            const ta = document.getElementById('bulk-domains'), btn = document.getElementById('bulk-go'), out = document.getElementById('bulk-out');
+            const q = new URLSearchParams(location.search).get('domains');
+            if (q) ta.value = q.split(/[\s,;]+/).join('\n');
+            btn.addEventListener('click', async () => {
+                if (!ta.value.trim()) { ta.focus(); return; }
+                btn.disabled = true; btn.textContent = 'Checking…';
+                out.innerHTML = '<p class="soft">Reading DNS records for each domain…</p>';
+                try {
+                    const res = await fetch('/api/confirm-bulk', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                                 body: JSON.stringify({domains: ta.value})});
+                    const data = await res.json();
+                    if (data.error) { out.innerHTML = `<p style="color:var(--bad)">${esc(data.error)}</p>`; return; }
+                    const sent = [...new Set(data.results.filter((x) => x.state === 'sent').map((x) => x.address))];
+                    let h = sent.length ? `<div class="tip"><b>Check your inbox.</b> One email went to ${sent.map((a) => `<span class="mono">${esc(a)}</span>`).join(', ')}. Click <b>Accept all</b> in it. Look in spam too.</div>` : '';
+                    h += '<table>' + data.results.map((x) => {
+                        const t = TEXT[x.state] || TEXT.failed;
+                        const color = t[0] === 'good' ? 'var(--good)' : (t[0] === 'bad' ? 'var(--bad)' : 'var(--soft)');
+                        const who = x.address && !['not-ready', 'invalid'].includes(x.state) ? ` <span class="mono">${esc(x.address)}</span>` : '';
+                        return `<tr><td class="mono">${esc(x.domain)}</td><td style="color:${color}">${esc(t[1])}${who}</td></tr>`;
+                    }).join('') + '</table>';
+                    out.innerHTML = h;
+                } catch (e) {
+                    out.innerHTML = '<p style="color:var(--bad)">The request did not go through. Please try again.</p>';
+                } finally { btn.disabled = false; btn.textContent = 'Send one confirmation email'; }
+            });
+        })();
+        </script>
+    </main>
+    <footer>
+        <div class="wrap">
+            <span>catchall.mx is a small, free email forwarder.</span>
+            <nav>
+                <a href="/guides/">Setup guides</a>
+                <a href="/tools/">DNS tools</a>
+                <a href="/blog/">Blog</a>
+                <a href="/compare/">Compare</a>
+                <a href="/setup/">Record builder</a>
+                <a href="/report">Report abuse</a>
+                <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
+            </nav>
+        </div>
+    </footer>
+    <script src="/tools.js?v=6" defer></script>
+</body>
+</html>

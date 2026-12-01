@@ -13,7 +13,7 @@ import os
 from spam_detector import should_block_spam, should_quarantine, validate_sender_authenticity
 from abuse import is_abuse_blocked
 from from_rewrite import prepare_for_forward
-from routing import load_config, resolve, has_consent, queue_name, revoke_all_consent
+from routing import load_config, resolve, has_consent, queue_name, revoke_all_consent, is_blocked as _is_blocked
 
 # Postfix pipe(8) treats this exit status as a temporary failure: the message
 # stays in the Postfix queue and is retried instead of being bounced/lost.
@@ -56,8 +56,8 @@ def get_mx_servers(domain):
         return []
 
 def is_blocked(domain, recipient_email):
-    """Check if domain is blocked by the recipient"""
-    return r.exists(f"block:{domain}:{recipient_email}")
+    """Check if domain is blocked by the recipient (case-insensitive)"""
+    return _is_blocked(domain, recipient_email)
 
 def is_verified(domain):
     """Check if domain is verified and not inactive"""
@@ -88,8 +88,8 @@ def queue_email_and_verify(domain, forward_to, email_content, qname):
 
     email_id = queue_email(qname, email_content)
     if not email_id:
-        log(f"Failed to queue email for {domain} - queue full")
-        sys.exit(1)
+        log(f"Failed to queue email for {domain} - queue full, deferring")
+        sys.exit(EX_TEMPFAIL)
 
     log(f"Queued email {email_id} for unconfirmed destination of {domain}")
 
@@ -149,6 +149,17 @@ def forward_email_now(domain, forward_to, email_content):
 
             sys.exit(0)
 
+        except (smtplib.SMTPRecipientsRefused, smtplib.SMTPDataError, smtplib.SMTPSenderRefused) as e:
+            code = getattr(e, 'smtp_code', None)
+            if code is None and isinstance(e, smtplib.SMTPRecipientsRefused):
+                code = min((c for c, _ in e.recipients.values()), default=None)
+            if code and 500 <= code < 600:
+                # A permanent refusal: retrying for days or bouncing to a possibly
+                # forged sender would only make noise. Drop it and log the reason.
+                log(f"Destination refused the message permanently ({code}) via {mx_host} - not retrying")
+                sys.exit(0)
+            log(f"Temporary refusal via {mx_host}: {str(e)}")
+            continue
         except Exception as e:
             log(f"Failed to send via {mx_host}: {str(e)}")
             continue
@@ -229,17 +240,12 @@ def main():
         if quarantine:
             log(f"Quarantining email for {domain} (score={score})")
             from quarantine_manager import quarantine_email
-            quarantine_email(domain, email_content, reason='sender_auth_fail', score=score)
+            quarantine_email(domain, email_content, reason='sender_auth_fail', score=score, target=forward_to)
             sys.exit(0)
 
     # Forward only to a destination that confirmed it wants this domain's mail
     qname = queue_name(domain, forward_to, cfg.forward)
     if not (is_verified(domain) and has_consent(domain, forward_to, cfg.forward)):
-        # A mailbox that confirmed another domain before starts at once and gets a notice
-        from verification import approve_trusted
-        if approve_trusted(domain, forward_to, qname):
-            log(f"Destination for {domain} is a trusted mailbox - approved, forwarding")
-            forward_email_now(domain, forward_to, email_content)
         log(f"Destination for {domain} not confirmed yet - queueing email")
         queue_email_and_verify(domain, forward_to, email_content,
                                queue_name(domain, forward_to, cfg.forward))
@@ -249,4 +255,12 @@ def main():
         forward_email_now(domain, forward_to, email_content)
 
 if __name__ == '__main__':
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception as e:
+        # Redis or DNS trouble, a full disk...: let Postfix keep the message and
+        # retry, instead of bouncing it (with a traceback) to the sender.
+        logging.exception(f"Unexpected error, deferring for retry: {e}")
+        sys.exit(EX_TEMPFAIL)

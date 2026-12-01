@@ -543,7 +543,7 @@
             const waiting = targets.filter((t) => !t.confirmed);
             if (total === 0 && current && ready && waiting.length) {
                 html += `<div class="confirm-box"><b>Last step: confirm ${waiting.length > 1 ? 'the mailboxes' : 'the mailbox'}</b>` +
-                    `<p>We email a confirmation link to ${waiting.map((t) => `<span class="mono">${esc(t.address)}</span>`).join(', ')}. Forwarding starts when it is clicked.</p>` +
+                    `<p>We email a confirmation link to ${waiting.map((t) => `<span class="mono">${esc(t.address)}</span>`).join(', ')}. Forwarding starts when it is clicked. Several domains? <a href="/confirm/?domains=${encodeURIComponent(domain)}">Confirm them all with one email</a>.</p>` +
                     `<button class="btn2" id="send-confirm">Send confirmation email</button><div id="confirm-out"></div></div>`;
             } else if (total === 0 && current && ready && targets.length) {
                 html += `<div class="done-box"><b>Confirmed.</b> Forwarding is active for ${esc(domain)}. ` +
@@ -592,6 +592,7 @@
             recent: (a) => `A confirmation email went to <span class="mono">${esc(a)}</span> a few minutes ago. Check the spam folder; you can send another in 10 minutes.`,
             confirmed: (a) => `<span class="mono">${esc(a)}</span> is already confirmed.`,
             declined: (a) => `<span class="mono">${esc(a)}</span> has declined forwarding from this domain, so no email was sent.`,
+            limit: (a) => `<span class="mono">${esc(a)}</span> has had today's confirmation emails already. Try again tomorrow, or confirm all your domains at once on <a href="/confirm/">Confirm many domains</a>.`,
             failed: (a) => `Could not send to <span class="mono">${esc(a)}</span>. Please try again in a moment.`,
         };
         async function sendConfirmation(domainName, button, output) {

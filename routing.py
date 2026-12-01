@@ -188,26 +188,25 @@ def has_consent(domain, target, default_target=None):
     return bool(r.sismember(key, consent_hash(domain, target)))
 
 
-# --- trusted mailboxes -----------------------------------------------------
-#
-# A mailbox that has confirmed one domain is trusted: later domains pointing
-# at it start forwarding at once, and the mailbox gets a notice with a Block
-# link instead of a confirmation to click. Stored as a hash, never the address.
-
-TRUST_TTL = 365 * 86400          # trust lapses after a year without a new confirmation
-AUTO_APPROVE_PER_DAY = 10        # more new domains than this in a day go back to normal confirmation
-
+# --- mailboxes and blocks --------------------------------------------------
 
 def mailbox_hash(target):
+    """Stable id for a destination mailbox, so limits never store the address."""
     return hashlib.sha256(f"catchall-mailbox|{_norm(target)}".encode()).hexdigest()[:32]
 
 
-def trust_mailbox(target):
-    r.setex(f"trusted:{mailbox_hash(target)}", TRUST_TTL, int(time.time()))
+def block_key(domain, target):
+    """A destination's Block for a domain. Case-insensitive, so changing the
+    capitalisation of the address in DNS does not get around it."""
+    return f"block:{(domain or '').lower()}:{_norm(target)}"
 
 
-def is_trusted(target):
-    return bool(r.exists(f"trusted:{mailbox_hash(target)}"))
+def is_blocked(domain, target):
+    return bool(r.exists(block_key(domain, target)))
+
+
+def block(domain, target):
+    r.set(block_key(domain, target), "1")
 
 
 def revoke_consent(domain, target):
@@ -216,23 +215,3 @@ def revoke_consent(domain, target):
     # otherwise has_consent() would treat it as a pre-consent domain and re-grant.
     if not r.exists(f"consent:{domain}"):
         r.delete(f"active:{domain}")
-
-
-def try_auto_approve(domain, target):
-    """
-    Activate (domain, target) without a confirmation click if the mailbox is
-    trusted, has not blocked this domain, and is within today's allowance.
-    Returns True when it was approved now.
-    """
-    if not is_trusted(target) or r.exists(f"block:{domain}:{target}"):
-        return False
-    quota = f"autook:{mailbox_hash(target)}:{time.strftime('%Y-%m-%d')}"
-    if int(r.get(quota) or 0) >= AUTO_APPROVE_PER_DAY:
-        return False
-    pipe = r.pipeline()
-    pipe.incr(quota)
-    pipe.expire(quota, 86400)
-    pipe.execute()
-    grant_consent(domain, target)
-    r.set(f"active:{domain}", int(time.time()))
-    return True
