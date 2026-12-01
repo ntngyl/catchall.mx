@@ -420,6 +420,24 @@
             } finally { button.disabled = false; }
         }
 
+
+        // ---- "Send me a test": a real email to a made-up address, once forwarding is active
+        async function sendTest(domainName, button, output) {
+            button.disabled = true; button.textContent = 'Sending…';
+            try {
+                const res = await fetch('/api/send-test', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                           body: JSON.stringify({domain: domainName})});
+                const data = await res.json();
+                if (data.error) output.innerHTML = `<div class="confirm-msg bad">${esc(data.error)}</div>`;
+                else output.innerHTML = `<div class="confirm-msg good">Sent to <span class="mono">${esc(data.address)}</span>, an address that was never set up. ` +
+                    `It should be in <span class="mono">${esc(data.to)}</span> within a minute. Not there? Check the spam folder.</div>`;
+                button.textContent = 'Send another test';
+            } catch (e) {
+                output.innerHTML = '<div class="confirm-msg bad">Could not send the test. Please try again in a moment.</div>';
+                button.textContent = 'Send me a test email';
+            } finally { button.disabled = false; }
+        }
+
         async function checkDNS() {
             const domainInput = document.getElementById('domain-input');
             const checkBtn = document.getElementById('check-btn');
@@ -478,7 +496,9 @@
                     const targets = data.targets || [];
                     const waiting = targets.filter((t) => !t.confirmed);
                     if (data.status === 'ready' && targets.length && !waiting.length) {
-                        html += item('success', 'Confirmed. Forwarding is active.');
+                        html += `<div class="result-item success"><span class="ic" aria-label="OK">✓</span><div><b>Confirmed. Forwarding is active.</b>` +
+                            `<span class="fix">See it for yourself: we send an email to a made-up address at ${esc(data.domain)}, and it should land in your inbox.</span>` +
+                            `<button class="btn small" id="send-test">Send me a test email</button><div id="test-out"></div></div></div>`;
                     }
                     if (data.status === 'ready' && waiting.length) {
                         html += `<div class="result-item confirm"><div></div><div><b>Last step: confirm ${waiting.length > 1 ? 'the mailboxes' : 'the mailbox'}</b>` +
@@ -493,6 +513,8 @@
                 resultsDiv.innerHTML = html;
                 const sendBtn = document.getElementById('send-confirm');
                 if (sendBtn) sendBtn.onclick = () => sendConfirmation(data.domain, sendBtn, document.getElementById('confirm-out'));
+                const testBtn = document.getElementById('send-test');
+                if (testBtn) testBtn.onclick = () => sendTest(data.domain, testBtn, document.getElementById('test-out'));
                 if (data.domain && !data.error) {
                     document.getElementById('builder-link').href = '/setup/?domain=' + encodeURIComponent(data.domain);
                 }

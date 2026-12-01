@@ -115,6 +115,56 @@ def api_confirm():
     return jsonify({'domain': domain, 'results': results})
 
 
+@app.route('/api/send-test', methods=['POST'])
+def api_send_test():
+    """Send a real test email to a made-up address at a confirmed domain.
+
+    Only for a domain whose DNS is complete and whose mailboxes have confirmed, so the
+    test can only reach an inbox that already agreed to this domain's mail.
+    Limits: 10 per visitor per hour; per domain one a minute and 20 a day.
+    """
+    import hashlib
+    from datetime import date
+    from dns_check import check_domain
+    from abuse import is_abuse_blocked
+    from send_test import send_test
+
+    data = request.get_json(silent=True) or {}
+    raw = (data.get('domain') or '').strip()
+    if not raw:
+        return jsonify({'error': 'Domain is required.'}), 400
+
+    ip = request.headers.get('X-Real-IP') or request.remote_addr or ''
+    rl_key = "rl:test:" + hashlib.sha256(ip.encode()).hexdigest()[:16]
+    if r.incr(rl_key) == 1:
+        r.expire(rl_key, 3600)
+    if int(r.get(rl_key) or 0) > 10:
+        return jsonify({'error': 'Too many tests from your connection. Please try again in an hour.'}), 429
+
+    check = check_domain(raw, is_abuse_blocked=is_abuse_blocked)
+    if check.get('status') != 'ready':
+        return jsonify({'error': 'The DNS records are not complete yet. Finish the setup first.'}), 400
+    targets = check.get('targets') or []
+    if not targets or not all(t.get('confirmed') for t in targets):
+        return jsonify({'error': 'Confirm the mailbox first. The test can only go to an inbox that has confirmed.'}), 400
+
+    domain = check['domain']
+    if not r.set(f"rl:test:dom:{domain}", 1, nx=True, ex=60):
+        return jsonify({'error': 'A test went out less than a minute ago. Give it a moment to arrive.'}), 429
+    day_key = f"rl:test:day:{domain}:{date.today().isoformat()}"
+    if r.incr(day_key) == 1:
+        r.expire(day_key, 86400)
+    if int(r.get(day_key) or 0) > 20:
+        return jsonify({'error': 'This domain has had 20 tests today. Try again tomorrow.'}), 429
+
+    result = send_test(domain)
+    logging.info(f"Test email requested from the website for {domain}: {result['state']}")
+    if result['state'] != 'sent':
+        msg = {'no-address': 'Your rules refuse every address we could test with. Send yourself a message to an address you allow instead.'}
+        return jsonify({'error': msg.get(result['state'], 'Could not send the test. Please try again in a moment.')}), 400
+    return jsonify({'domain': domain, 'address': result['address'], 'to': result['to']})
+
+
 @app.route('/api/dkim')
 def api_dkim():
     """DKIM record for a domain, for the record builder.

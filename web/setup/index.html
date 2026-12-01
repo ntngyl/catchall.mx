@@ -103,7 +103,8 @@
         .confirm-box { margin-top: 18px; padding: 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); font-size: 15px; }
         .confirm-box p { color: var(--muted); font-size: 14.5px; margin: 4px 0 12px; }
         .confirm-box .btn2 { background: var(--ink); color: var(--bg); border: 0; border-radius: 9px; padding: 10px 16px; font: 600 14px var(--sans); cursor: pointer; }
-        .confirm-box .btn2:disabled { opacity: .6; cursor: progress; }
+        .confirm-box .btn2:disabled, .done-box .btn2:disabled { opacity: .6; cursor: progress; }
+        .done-box .btn2 { margin-top: 12px; background: var(--ink); color: var(--bg); border: 0; border-radius: 9px; padding: 10px 16px; font: 600 14px var(--sans); cursor: pointer; }
         .after .btn2:disabled { opacity: .6; cursor: progress; }
         .recheck-note { margin-top: 10px; font-size: 14px; color: var(--warn); }
         .recheck-note.good { color: var(--good); }
@@ -545,7 +546,9 @@
                     `<p>We email a confirmation link to ${waiting.map((t) => `<span class="mono">${esc(t.address)}</span>`).join(', ')}. Forwarding starts when it is clicked.</p>` +
                     `<button class="btn2" id="send-confirm">Send confirmation email</button><div id="confirm-out"></div></div>`;
             } else if (total === 0 && current && ready && targets.length) {
-                html += `<div class="done-box"><b>Confirmed.</b> Forwarding is active for ${esc(domain)}.</div>`;
+                html += `<div class="done-box"><b>Confirmed.</b> Forwarding is active for ${esc(domain)}. ` +
+                    `See it work: we email a made-up address at the domain and it lands in your inbox.` +
+                    `<div><button class="btn2" id="send-test">Send me a test email</button></div><div id="test-out"></div></div>`;
             }
             if (p.keep.length && current) {
                 html += `<details class="kept"><summary>${p.keep.length} record${p.keep.length > 1 ? 's' : ''} already correct</summary>` +
@@ -578,6 +581,8 @@
             const again = $('recheck'); if (again) again.onclick = () => { again.disabled = true; again.textContent = 'Checking…'; lastCheck = new Date(); load(false); };
             const sendBtn = $('send-confirm');
             if (sendBtn) sendBtn.onclick = () => sendConfirmation(domain, sendBtn, $('confirm-out'));
+            const testBtn = $('send-test');
+            if (testBtn) testBtn.onclick = () => sendTest(domain, testBtn, $('test-out'));
         }
 
 
@@ -602,6 +607,23 @@
             } catch (e) {
                 output.innerHTML = '<div class="confirm-msg bad">Could not send. Please try again in a moment.</div>';
                 button.textContent = 'Send confirmation email';
+            } finally { button.disabled = false; }
+        }
+
+        // ---- "Send me a test": a real email to a made-up address, once forwarding is active
+        async function sendTest(domainName, button, output) {
+            button.disabled = true; button.textContent = 'Sending…';
+            try {
+                const res = await fetch('/api/send-test', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                           body: JSON.stringify({domain: domainName})});
+                const data = await res.json();
+                if (data.error) output.innerHTML = `<div class="confirm-msg bad">${esc(data.error)}</div>`;
+                else output.innerHTML = `<div class="confirm-msg good">Sent to <span class="mono">${esc(data.address)}</span>, an address that was never set up. ` +
+                    `It should be in <span class="mono">${esc(data.to)}</span> within a minute. Not there? Check the spam folder.</div>`;
+                button.textContent = 'Send another test';
+            } catch (e) {
+                output.innerHTML = '<div class="confirm-msg bad">Could not send the test. Please try again in a moment.</div>';
+                button.textContent = 'Send me a test email';
             } finally { button.disabled = false; }
         }
 
