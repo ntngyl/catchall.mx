@@ -3,19 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MX lookup: find a domain&#x27;s mail servers - CatchAll.mx</title>
+    <title>MX Lookup: Check a Domain&#x27;s MX Records and Mail Servers</title>
     <meta name="description" content="Free MX record lookup. Shows the mail servers for any domain in priority order, checks that each one resolves, and flags records left over from another mail service.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/tools/mx-lookup/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/tools/mx-lookup/">
-    <meta property="og:title" content="MX lookup: find a domain&#x27;s mail servers - CatchAll.mx">
+    <meta property="og:title" content="MX Lookup: Check a Domain&#x27;s MX Records and Mail Servers">
     <meta property="og:description" content="Free MX record lookup. Shows the mail servers for any domain in priority order, checks that each one resolves, and flags records left over from another mail service.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/site.css?v=5">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "MX record lookup", "url": "https://catchall.mx/tools/mx-lookup/", "description": "Free MX record lookup. Shows the mail servers for any domain in priority order, checks that each one resolves, and flags records left over from another mail service.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I find which mail server a domain uses?", "acceptedAnswer": {"@type": "Answer", "text": "Enter the domain above. The MX records list its mail servers, and the tool names the mail service (Google Workspace, Microsoft 365, Zoho and others) when it recognises the host."}}, {"@type": "Question", "name": "What does the number in an MX record mean?", "acceptedAnswer": {"@type": "Answer", "text": "It is the priority. Lower numbers are tried first; higher numbers are backups used only when the first server does not answer. Two records with the same number share the load."}}, {"@type": "Question", "name": "How long does an MX record change take to work?", "acceptedAnswer": {"@type": "Answer", "text": "Usually minutes. A server that looked up the old record keeps it until its TTL runs out, which is often one hour and sometimes a day."}}, {"@type": "Question", "name": "Can an MX record point to an IP address?", "acceptedAnswer": {"@type": "Answer", "text": "No. It must name a host, and that host needs its own A or AAAA record with the address. Some senders accept an IP anyway, but many refuse it."}}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "MX lookup", "item": "https://catchall.mx/tools/mx-lookup/"}]}</script>
 </head>
 <body>
     <header class="top">
@@ -27,7 +30,7 @@
     <main>
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/tools/">DNS tools</a></p>
-            <h1>MX lookup</h1>
+            <h1>MX record lookup</h1>
             <p class="lede">See which mail servers receive email for a domain, in the order they are tried, and whether each one actually resolves.</p>
             <div class="check" data-tool="mx" style="margin-top:30px">
                 <label for="domain">Domain to look up</label>
@@ -57,6 +60,19 @@
                 <p>Senders fall back to the domain's website address, which normally does not accept mail. If the domain should receive mail, it needs an MX record.</p>
                 <h3>A change does not show yet</h3>
                 <p>DNS answers are cached for as long as the record's TTL says, often an hour. This tool asks fresh each time the cache allows, but your own computer or provider may keep the old answer longer.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Questions</h2>
+            <div class="body">
+
+                <h3>How do I find which mail server a domain uses?</h3>
+                <p>Enter the domain above. The MX records list its mail servers, and the tool names the mail service (Google Workspace, Microsoft 365, Zoho and others) when it recognises the host.</p>
+                <h3>What does the number in an MX record mean?</h3>
+                <p>It is the priority. Lower numbers are tried first; higher numbers are backups used only when the first server does not answer. Two records with the same number share the load.</p>
+                <h3>How long does an MX record change take to work?</h3>
+                <p>Usually minutes. A server that looked up the old record keeps it until its TTL runs out, which is often one hour and sometimes a day.</p>
+                <h3>Can an MX record point to an IP address?</h3>
+                <p>No. It must name a host, and that host needs its own A or AAAA record with the address. Some senders accept an IP anyway, but many refuse it.</p>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
             <h2>More tools</h2>

@@ -3,19 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DKIM checker: find and validate DKIM keys - CatchAll.mx</title>
-    <meta name="description" content="Free DKIM record checker. Looks up a domain&#x27;s DKIM key by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.">
+    <title>DKIM Checker and Validator: Test a DKIM Record Online</title>
+    <meta name="description" content="Free DKIM checker and validator. Tests a domain&#x27;s DKIM record by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/tools/dkim-checker/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/tools/dkim-checker/">
-    <meta property="og:title" content="DKIM checker: find and validate DKIM keys - CatchAll.mx">
-    <meta property="og:description" content="Free DKIM record checker. Looks up a domain&#x27;s DKIM key by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.">
+    <meta property="og:title" content="DKIM Checker and Validator: Test a DKIM Record Online">
+    <meta property="og:description" content="Free DKIM checker and validator. Tests a domain&#x27;s DKIM record by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/site.css?v=5">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "DKIM checker and validator", "url": "https://catchall.mx/tools/dkim-checker/", "description": "Free DKIM checker and validator. Tests a domain's DKIM record by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I test my DKIM record?", "acceptedAnswer": {"@type": "Answer", "text": "Enter your domain above, with the selector if you know it. The checker looks up selector._domainkey.yourdomain, checks that the key is complete, long enough and not revoked, and shows the record. Without a selector it tries about thirty common ones."}}, {"@type": "Question", "name": "How do I verify the DKIM signature on an email?", "acceptedAnswer": {"@type": "Answer", "text": "Open the received message and view its original source (in Gmail: the three-dot menu, then Show original). Look for the Authentication-Results header: dkim=pass header.d=yourdomain.com means the signature verified. dkim=fail or dkim=neutral means it did not, and the s= value in the DKIM-Signature header is the selector to check here."}}, {"@type": "Question", "name": "Why does DKIM fail when the record looks right?", "acceptedAnswer": {"@type": "Answer", "text": "Most often the published key is not the one the sending service signs with: the service rotated its key, or the record was pasted with a missing end or stray quote marks. Mail can also fail DKIM when something changes it after signing, such as a mailing list or a security gateway adding a footer."}}, {"@type": "Question", "name": "What is a DKIM selector and how do I find mine?", "acceptedAnswer": {"@type": "Answer", "text": "The selector names which key signed a message, so a domain can have one key per sending service. It is the s= value in an email's DKIM-Signature header. Google Workspace uses google by default and Microsoft 365 uses selector1 and selector2."}}, {"@type": "Question", "name": "Is a 1024-bit DKIM key still OK?", "acceptedAnswer": {"@type": "Answer", "text": "It verifies, but 2048 bits is the current recommendation. If your provider offers 2048, switch when convenient."}}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "DKIM checker", "item": "https://catchall.mx/tools/dkim-checker/"}]}</script>
 </head>
 <body>
     <header class="top">
@@ -27,8 +30,8 @@
     <main>
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/tools/">DNS tools</a></p>
-            <h1>DKIM checker</h1>
-            <p class="lede">Finds the DKIM keys a domain publishes and checks each one is complete and long enough. Leave the selector empty and the common ones are tried for you.</p>
+            <h1>DKIM checker and validator</h1>
+            <p class="lede">Test a domain's DKIM record. The checker finds the DKIM keys the domain publishes and checks each one is complete and long enough. Leave the selector empty and the common ones are tried for you.</p>
             <div class="check" data-tool="dkim" style="margin-top:30px">
                 <label for="domain">Domain to look up</label>
                 <div class="input-group">
@@ -59,6 +62,21 @@
                 <p>It still verifies, but 2048 bits has been the standard for years. Keys shorter than 1024 bits are ignored by the large mailbox providers.</p>
                 <h3>An empty p=</h3>
                 <p>That is a revoked key. It is how a service says "do not trust signatures made with this selector any more".</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Questions</h2>
+            <div class="body">
+
+                <h3>How do I test my DKIM record?</h3>
+                <p>Enter your domain above, with the selector if you know it. The checker looks up <code>selector._domainkey.yourdomain</code>, checks that the key is complete, long enough and not revoked, and shows the record. Without a selector it tries about thirty common ones.</p>
+                <h3>How do I verify the DKIM signature on an email?</h3>
+                <p>Open the received message and view its original source (in Gmail: the three-dot menu, then <b>Show original</b>). Look for the <code>Authentication-Results</code> header: <code>dkim=pass header.d=yourdomain.com</code> means the signature verified. <code>dkim=fail</code> or <code>dkim=neutral</code> means it did not, and the <code>s=</code> value in the <code>DKIM-Signature</code> header is the selector to check here.</p>
+                <h3>Why does DKIM fail when the record looks right?</h3>
+                <p>Most often the published key is not the one the sending service signs with: the service rotated its key, or the record was pasted with a missing end or stray quote marks. Mail can also fail DKIM when something changes it after signing, such as a mailing list or a security gateway adding a footer.</p>
+                <h3>What is a DKIM selector and how do I find mine?</h3>
+                <p>The selector names which key signed a message, so a domain can have one key per sending service. It is the <code>s=</code> value in an email's <code>DKIM-Signature</code> header. Google Workspace uses <code>google</code> by default and Microsoft 365 uses <code>selector1</code> and <code>selector2</code>.</p>
+                <h3>Is a 1024-bit DKIM key still OK?</h3>
+                <p>It verifies, but 2048 bits is the current recommendation. If your provider offers 2048, switch when convenient.</p>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
             <h2>More tools</h2>

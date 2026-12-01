@@ -10,6 +10,7 @@ PROVIDERS table in setup/index.html; both were checked against the providers'
 own help pages in November 2026.
 """
 import html
+import json
 import os
 import re
 from datetime import date
@@ -28,9 +29,34 @@ FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox
 written = []
 
 
-def page(path, title, description, body, here=''):
+def crumbs_ld(items):
+    """BreadcrumbList for (name, path) pairs, path like '/tools/'."""
+    return {'@context': 'https://schema.org', '@type': 'BreadcrumbList',
+            'itemListElement': [{'@type': 'ListItem', 'position': i, 'name': n, 'item': SITE + h}
+                                for i, (n, h) in enumerate(items, 1)]}
+
+
+def tool_ld(name, path, description):
+    return {'@context': 'https://schema.org', '@type': 'WebApplication', 'name': name, 'url': f'{SITE}{path}',
+            'description': description, 'applicationCategory': 'DeveloperApplication', 'operatingSystem': 'Any',
+            'isAccessibleForFree': True, 'offers': {'@type': 'Offer', 'price': '0', 'priceCurrency': 'USD'},
+            'publisher': {'@type': 'Organization', 'name': 'catchall.mx', 'url': SITE + '/'}}
+
+
+def faq(items):
+    """Visible Q&A section plus its FAQPage data. items = [(question, answer_html), ...]."""
+    html_ = ''.join(f'\n                <h3>{q}</h3>\n                <p>{a}</p>' for q, a in items)
+    ld = {'@context': 'https://schema.org', '@type': 'FAQPage',
+          'mainEntity': [{'@type': 'Question', 'name': re.sub(r'<[^>]+>', '', q),
+                          'acceptedAnswer': {'@type': 'Answer', 'text': re.sub(r'<[^>]+>', '', a)}} for q, a in items]}
+    return sec('Questions', html_), ld
+
+
+def page(path, title, description, body, here='', ld=()):
     """Write one page. path is like 'tools/mx-lookup' (no slashes at the ends)."""
     url = f'{SITE}/{path}/'
+    scripts = ''.join(f'\n    <script type="application/ld+json">{json.dumps(x, ensure_ascii=False).replace("</", "<\\/")}</script>'
+                      for x in ld)
     nav = ''.join(f'<a href="{h}"{" class=here" if key == here else ""}>{label}</a>'
                   for key, h, label in (('home', '/#setup', 'How it works'), ('guides', '/guides/', 'Setup guides'),
                                         ('tools', '/tools/', 'DNS tools')))
@@ -51,7 +77,7 @@ def page(path, title, description, body, here=''):
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="{FAVICON}">
-    <link rel="stylesheet" href="/site.css?v={CSS_VERSION}">
+    <link rel="stylesheet" href="/site.css?v={CSS_VERSION}">{scripts}
 </head>
 <body>
     <header class="top">
@@ -146,7 +172,7 @@ def build_tools():
     crumb = [('catchall.mx', '/'), ('DNS tools', '/tools/')]
 
     # ---- all-in-one
-    body = head(crumb[:1], 'Check a domain\'s email DNS',
+    body = head(crumb[:1], 'Email DNS checker: MX, SPF, DKIM and DMARC',
                 'One lookup for the four things that decide whether a domain\'s email works and is trusted: '
                 'MX, SPF, DKIM and DMARC. Each problem comes with what to change.',
                 tool_box('all', 'Check domain'))
@@ -165,12 +191,13 @@ def build_tools():
     body += sec('About these tools', '''
                 <p>They are part of <a href="/">catchall.mx</a>, a free service that forwards every address at your domain to an inbox you already have. The same checks run on our own mail server all day, so we made them usable for any domain.</p>
                 <p class="soft">Lookups go from our server straight to public DNS. We do not keep a history of what was looked up.</p>''')
-    page('tools', 'Email DNS check: MX, SPF, DKIM and DMARC in one lookup - CatchAll.mx',
-         'Free check of a domain\'s email DNS records. Looks up MX, SPF, DKIM and DMARC together and explains every problem in plain words. No sign-up.',
-         body, 'tools')
+    d = ('Free check of a domain\'s email DNS records. Tests MX, SPF, DKIM and DMARC together and explains '
+         'every problem in plain words, with the fix. No sign-up.')
+    page('tools', 'Email DNS Checker: Test MX, SPF, DKIM and DMARC Records', d, body, 'tools',
+         ld=[tool_ld('Email DNS checker', '/tools/', d), crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/')])])
 
     # ---- MX
-    body = head(crumb, 'MX lookup',
+    body = head(crumb, 'MX record lookup',
                 'See which mail servers receive email for a domain, in the order they are tried, and whether each one actually resolves.',
                 tool_box('mx', 'Look up MX'))
     body += sec('Reading the result', '''
@@ -185,14 +212,27 @@ def build_tools():
                 <p>Senders fall back to the domain's website address, which normally does not accept mail. If the domain should receive mail, it needs an MX record.</p>
                 <h3>A change does not show yet</h3>
                 <p>DNS answers are cached for as long as the record's TTL says, often an hour. This tool asks fresh each time the cache allows, but your own computer or provider may keep the old answer longer.</p>''')
+    q_html, q_ld = faq([
+        ('How do I find which mail server a domain uses?',
+         'Enter the domain above. The MX records list its mail servers, and the tool names the mail service (Google Workspace, Microsoft 365, Zoho and others) when it recognises the host.'),
+        ('What does the number in an MX record mean?',
+         'It is the priority. Lower numbers are tried first; higher numbers are backups used only when the first server does not answer. Two records with the same number share the load.'),
+        ('How long does an MX record change take to work?',
+         'Usually minutes. A server that looked up the old record keeps it until its TTL runs out, which is often one hour and sometimes a day.'),
+        ('Can an MX record point to an IP address?',
+         'No. It must name a host, and that host needs its own A or AAAA record with the address. Some senders accept an IP anyway, but many refuse it.'),
+    ])
+    body += q_html
     body += other_tools('/tools/mx-lookup/')
-    page('tools/mx-lookup', 'MX lookup: find a domain\'s mail servers - CatchAll.mx',
-         'Free MX record lookup. Shows the mail servers for any domain in priority order, checks that each one resolves, and flags records left over from another mail service.',
-         body, 'tools')
+    d = ('Free MX record lookup. Shows the mail servers for any domain in priority order, checks that each one resolves, '
+         'and flags records left over from another mail service.')
+    page('tools/mx-lookup', 'MX Lookup: Check a Domain\'s MX Records and Mail Servers', d, body, 'tools',
+         ld=[tool_ld('MX record lookup', '/tools/mx-lookup/', d), q_ld,
+             crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('MX lookup', '/tools/mx-lookup/')])])
 
     # ---- SPF
-    body = head(crumb, 'SPF checker',
-                'Reads a domain\'s SPF record one term at a time, says what each part allows, and counts the DNS lookups against the limit of 10.',
+    body = head(crumb, 'SPF record checker',
+                'Test and validate a domain\'s SPF record. It is read one term at a time, says what each part allows, and counts the DNS lookups against the limit of 10.',
                 tool_box('spf', 'Check SPF'))
     body += sec('How SPF works', '''
                 <p>SPF is one TXT record on the domain that starts with <code>v=spf1</code>. It lists who may send mail for the domain, then ends with what to do about everyone else:</p>
@@ -212,14 +252,29 @@ def build_tools():
                 <p><code>+all</code> lets anyone send as your domain. <code>?all</code> says you have no opinion. Either way the record protects nothing.</p>
                 <h3>SPF and forwarding</h3>
                 <p>When mail is forwarded, it arrives from the forwarder's server, which is not in the original sender's SPF record. That is why forwarded mail depends on DKIM, and why <a href="/">catchall.mx</a> leaves a valid DKIM signature untouched.</p>''')
+    q_html, q_ld = faq([
+        ('How do I check if my SPF record is valid?',
+         'Enter your domain above. The checker finds the record, checks its syntax, follows every include and counts the DNS lookups. A valid record starts with v=spf1, appears only once, stays within 10 lookups and ends with ~all or -all.'),
+        ('What does "too many DNS lookups" (PermError) mean?',
+         'SPF allows at most 10 DNS lookups while a receiver evaluates the record. Each include, a, mx, exists and redirect costs one, and nested includes count too. Past 10 the result is PermError, which many receivers treat as a fail. Remove services you no longer use, or replace an include with the ip4 ranges it stands for.'),
+        ('Should my SPF record end with ~all or -all?',
+         '~all (softfail) is the common choice and is safe while you are still finding every service that sends for you. -all (fail) is stricter. With DMARC in place, receivers act on the DMARC policy either way.'),
+        ('Can a domain have two SPF records?',
+         'No. Two TXT records that start with v=spf1 make SPF fail with PermError. Merge them into one record that lists every include.'),
+        ('Does SPF work when email is forwarded?',
+         'Not on its own. A forwarded message arrives from the forwarder\'s server, which the original sender\'s SPF record does not list. Forwarded mail relies on DKIM instead.'),
+    ])
+    body += q_html
     body += other_tools('/tools/spf-checker/')
-    page('tools/spf-checker', 'SPF checker: validate an SPF record and count lookups - CatchAll.mx',
-         'Free SPF record checker. Explains each term of a domain\'s SPF record, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.',
-         body, 'tools')
+    d = ('Free SPF record checker. Tests and validates a domain\'s SPF record, explains each term, follows every include '
+         'to count DNS lookups against the limit of 10, and catches duplicate records.')
+    page('tools/spf-checker', 'SPF Checker: Test and Validate an SPF Record, Count Lookups', d, body, 'tools',
+         ld=[tool_ld('SPF record checker', '/tools/spf-checker/', d), q_ld,
+             crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('SPF checker', '/tools/spf-checker/')])])
 
     # ---- DKIM
-    body = head(crumb, 'DKIM checker',
-                'Finds the DKIM keys a domain publishes and checks each one is complete and long enough. Leave the selector empty and the common ones are tried for you.',
+    body = head(crumb, 'DKIM checker and validator',
+                'Test a domain\'s DKIM record. The checker finds the DKIM keys the domain publishes and checks each one is complete and long enough. Leave the selector empty and the common ones are tried for you.',
                 tool_box('dkim', 'Check DKIM', selector=True))
     body += sec('What a selector is', '''
                 <p>A domain can have many DKIM keys, one per sending service. Each is published under its own name, the selector, at <code>selector._domainkey.yourdomain.com</code>.</p>
@@ -235,13 +290,28 @@ def build_tools():
                 <p>It still verifies, but 2048 bits has been the standard for years. Keys shorter than 1024 bits are ignored by the large mailbox providers.</p>
                 <h3>An empty p=</h3>
                 <p>That is a revoked key. It is how a service says "do not trust signatures made with this selector any more".</p>''')
+    q_html, q_ld = faq([
+        ('How do I test my DKIM record?',
+         'Enter your domain above, with the selector if you know it. The checker looks up <code>selector._domainkey.yourdomain</code>, checks that the key is complete, long enough and not revoked, and shows the record. Without a selector it tries about thirty common ones.'),
+        ('How do I verify the DKIM signature on an email?',
+         'Open the received message and view its original source (in Gmail: the three-dot menu, then <b>Show original</b>). Look for the <code>Authentication-Results</code> header: <code>dkim=pass header.d=yourdomain.com</code> means the signature verified. <code>dkim=fail</code> or <code>dkim=neutral</code> means it did not, and the <code>s=</code> value in the <code>DKIM-Signature</code> header is the selector to check here.'),
+        ('Why does DKIM fail when the record looks right?',
+         'Most often the published key is not the one the sending service signs with: the service rotated its key, or the record was pasted with a missing end or stray quote marks. Mail can also fail DKIM when something changes it after signing, such as a mailing list or a security gateway adding a footer.'),
+        ('What is a DKIM selector and how do I find mine?',
+         'The selector names which key signed a message, so a domain can have one key per sending service. It is the <code>s=</code> value in an email\'s <code>DKIM-Signature</code> header. Google Workspace uses <code>google</code> by default and Microsoft 365 uses <code>selector1</code> and <code>selector2</code>.'),
+        ('Is a 1024-bit DKIM key still OK?',
+         'It verifies, but 2048 bits is the current recommendation. If your provider offers 2048, switch when convenient.'),
+    ])
+    body += q_html
     body += other_tools('/tools/dkim-checker/')
-    page('tools/dkim-checker', 'DKIM checker: find and validate DKIM keys - CatchAll.mx',
-         'Free DKIM record checker. Looks up a domain\'s DKIM key by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.',
-         body, 'tools')
+    d = ('Free DKIM checker and validator. Tests a domain\'s DKIM record by selector, or tries the common selectors for you, '
+         'and checks key length, truncation and stray quote marks.')
+    page('tools/dkim-checker', 'DKIM Checker and Validator: Test a DKIM Record Online', d, body, 'tools',
+         ld=[tool_ld('DKIM checker and validator', '/tools/dkim-checker/', d), q_ld,
+             crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('DKIM checker', '/tools/dkim-checker/')])])
 
     # ---- DMARC
-    body = head(crumb, 'DMARC checker',
+    body = head(crumb, 'DMARC record checker',
                 'Shows a domain\'s DMARC record, what each part of it means, and whether forged mail using the domain is stopped or still delivered.',
                 tool_box('dmarc', 'Check DMARC'))
     body += sec('How DMARC works', '''
@@ -269,10 +339,23 @@ def build_tools():
                 <p>With more than one, receivers ignore DMARC for the domain entirely.</p>
                 <h3>No rua address</h3>
                 <p>The policy still works, but you never see who is sending as your domain, which is most of what makes DMARC useful.</p>''')
+    q_html, q_ld = faq([
+        ('Where is a domain\'s DMARC record?',
+         'It is a TXT record on <code>_dmarc.yourdomain.com</code>, not on the domain itself, and it starts with <code>v=DMARC1</code>.'),
+        ('Which DMARC policy should I use?',
+         'Start with <code>p=none</code> and a <code>rua</code> address to collect reports. Once the reports show every service sending for you passes, move to <code>p=quarantine</code> and then <code>p=reject</code>.'),
+        ('Does p=none protect my domain?',
+         'No. It only asks for reports; forged mail is delivered as before. It is the right first step, not the place to stay.'),
+        ('Do I need DMARC?',
+         'Gmail and Yahoo require a DMARC record from domains that send in bulk, and without one anyone can send mail that claims to be from your domain with nothing telling receivers to refuse it.'),
+    ])
+    body += q_html
     body += other_tools('/tools/dmarc-checker/')
-    page('tools/dmarc-checker', 'DMARC checker: look up and explain a DMARC record - CatchAll.mx',
-         'Free DMARC record checker. Finds the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.',
-         body, 'tools')
+    d = ('Free DMARC record checker. Looks up and validates the DMARC policy that applies to a domain or subdomain, '
+         'explains each tag, and warns when forged mail would still be delivered.')
+    page('tools/dmarc-checker', 'DMARC Checker: Look Up and Validate a DMARC Record', d, body, 'tools',
+         ld=[tool_ld('DMARC record checker', '/tools/dmarc-checker/', d), q_ld,
+             crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('DMARC checker', '/tools/dmarc-checker/')])])
 
 
 # ------------------------------------------------------------------ provider guides
@@ -355,8 +438,8 @@ def build_guides():
         mx_rows = [('Type', 'MX', False), (p['host'], p['apex'], False)] + p['mx']
         txt_rows = [('Type', 'TXT', False), (p['host'], p['apex'], False), ('Value', txt_value, True, txt_tpl)]
 
-        body = head(crumb, f'Email forwarding for a domain on {esc(name)}',
-                    f'Send every address at your domain to the inbox you already use. It takes two DNS records at {esc(short)}{esc(also)} '
+        body = head(crumb, f'Catch-all email for a domain on {esc(name)}',
+                    f'Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at {esc(short)}{esc(also)} '
                     f'and about two minutes. Free, and there is no account to create.')
 
         body += sec('Before you start', f'''
@@ -411,15 +494,17 @@ def build_guides():
                 <h3>Check the rest of your email DNS</h3>
                 <p>The <a href="/tools/">DNS check</a> looks at MX, SPF, DKIM and DMARC together.</p>''', 'Optional extras.')
 
-        others = [(q['name'], f'Email forwarding for a domain on {q.get("short", q["name"])}.', f'/guides/{q["slug"]}/')
+        others = [(q['name'], f'Catch-all email forwarding for a domain on {q.get("short", q["name"])}.', f'/guides/{q["slug"]}/')
                   for q in PROVIDERS if q['slug'] != p['slug']]
         body += sec('Other providers', links(others))
-        page(f'guides/{p["slug"]}', f'Free email forwarding for a {short} domain - CatchAll.mx',
-             f'Step-by-step: forward every address at a domain on {name} to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at {short}, free, no account.',
-             body, 'guides')
+        page(f'guides/{p["slug"]}', f'{short} Catch-All Email: Forward Every Address for Free',
+             f'Set up a catch-all for a domain on {name}: every address forwarded to Gmail, Outlook or any inbox. '
+             f'Two DNS records, the exact fields to fill in at {short}. Free, no account.',
+             body, 'guides',
+             ld=[crumbs_ld([('catchall.mx', '/'), ('Setup guides', '/guides/'), (short, f'/guides/{p["slug"]}/')])])
 
     # ---- index
-    body = head(crumb[:1], 'Setup guides by DNS provider',
+    body = head(crumb[:1], 'Catch-all email setup guides by DNS provider',
                 'The same two records everywhere, but every provider names its menus and fields differently. Pick yours for the exact clicks.')
     body += sec('Providers', links([(p['name'] + (f' ({p["also"]})' if p.get('also') else ''),
                                      f'MX: {p["host"]} {"@" if p["apex"] else "empty"}, {p["mx"][0][0] if p["mx"][0][0] != "Priority" else p["mx"][1][0]} mail.catchall.mx.',
@@ -430,9 +515,9 @@ def build_guides():
                 <div class="rec"><span class="t">TXT</span><span class="v">catchall-forward=you@example.com</span><button class="copy" data-copy="catchall-forward=you@example.com">Copy</button></div>
                 <p style="margin-top:16px">Both go on the domain itself, which most providers write as <code>@</code>. The <a href="/setup/">record builder</a> reads what your domain has now and lists what to add, change or delete. It also knows DigitalOcean, Gandi and Name.com.</p>''',
                 'The general version.')
-    page('guides', 'Email forwarding setup guides by DNS provider - CatchAll.mx',
+    page('guides', 'Catch-All Email Setup Guides by DNS Provider',
          'How to set up free catch-all email forwarding at Cloudflare, GoDaddy, Namecheap, Squarespace, Porkbun, IONOS, Hostinger, Route 53 and OVHcloud: the exact menus and fields.',
-         body, 'guides')
+         body, 'guides', ld=[crumbs_ld([('catchall.mx', '/'), ('Setup guides', '/guides/')])])
 
 
 # ------------------------------------------------------------------ comparisons

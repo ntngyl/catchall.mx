@@ -3,19 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SPF checker: validate an SPF record and count lookups - CatchAll.mx</title>
-    <meta name="description" content="Free SPF record checker. Explains each term of a domain&#x27;s SPF record, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.">
+    <title>SPF Checker: Test and Validate an SPF Record, Count Lookups</title>
+    <meta name="description" content="Free SPF record checker. Tests and validates a domain&#x27;s SPF record, explains each term, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/tools/spf-checker/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/tools/spf-checker/">
-    <meta property="og:title" content="SPF checker: validate an SPF record and count lookups - CatchAll.mx">
-    <meta property="og:description" content="Free SPF record checker. Explains each term of a domain&#x27;s SPF record, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.">
+    <meta property="og:title" content="SPF Checker: Test and Validate an SPF Record, Count Lookups">
+    <meta property="og:description" content="Free SPF record checker. Tests and validates a domain&#x27;s SPF record, explains each term, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/site.css?v=5">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "SPF record checker", "url": "https://catchall.mx/tools/spf-checker/", "description": "Free SPF record checker. Tests and validates a domain's SPF record, explains each term, follows every include to count DNS lookups against the limit of 10, and catches duplicate records.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I check if my SPF record is valid?", "acceptedAnswer": {"@type": "Answer", "text": "Enter your domain above. The checker finds the record, checks its syntax, follows every include and counts the DNS lookups. A valid record starts with v=spf1, appears only once, stays within 10 lookups and ends with ~all or -all."}}, {"@type": "Question", "name": "What does \"too many DNS lookups\" (PermError) mean?", "acceptedAnswer": {"@type": "Answer", "text": "SPF allows at most 10 DNS lookups while a receiver evaluates the record. Each include, a, mx, exists and redirect costs one, and nested includes count too. Past 10 the result is PermError, which many receivers treat as a fail. Remove services you no longer use, or replace an include with the ip4 ranges it stands for."}}, {"@type": "Question", "name": "Should my SPF record end with ~all or -all?", "acceptedAnswer": {"@type": "Answer", "text": "~all (softfail) is the common choice and is safe while you are still finding every service that sends for you. -all (fail) is stricter. With DMARC in place, receivers act on the DMARC policy either way."}}, {"@type": "Question", "name": "Can a domain have two SPF records?", "acceptedAnswer": {"@type": "Answer", "text": "No. Two TXT records that start with v=spf1 make SPF fail with PermError. Merge them into one record that lists every include."}}, {"@type": "Question", "name": "Does SPF work when email is forwarded?", "acceptedAnswer": {"@type": "Answer", "text": "Not on its own. A forwarded message arrives from the forwarder's server, which the original sender's SPF record does not list. Forwarded mail relies on DKIM instead."}}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "SPF checker", "item": "https://catchall.mx/tools/spf-checker/"}]}</script>
 </head>
 <body>
     <header class="top">
@@ -27,8 +30,8 @@
     <main>
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/tools/">DNS tools</a></p>
-            <h1>SPF checker</h1>
-            <p class="lede">Reads a domain's SPF record one term at a time, says what each part allows, and counts the DNS lookups against the limit of 10.</p>
+            <h1>SPF record checker</h1>
+            <p class="lede">Test and validate a domain's SPF record. It is read one term at a time, says what each part allows, and counts the DNS lookups against the limit of 10.</p>
             <div class="check" data-tool="spf" style="margin-top:30px">
                 <label for="domain">Domain to look up</label>
                 <div class="input-group">
@@ -63,6 +66,21 @@
                 <p><code>+all</code> lets anyone send as your domain. <code>?all</code> says you have no opinion. Either way the record protects nothing.</p>
                 <h3>SPF and forwarding</h3>
                 <p>When mail is forwarded, it arrives from the forwarder's server, which is not in the original sender's SPF record. That is why forwarded mail depends on DKIM, and why <a href="/">catchall.mx</a> leaves a valid DKIM signature untouched.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Questions</h2>
+            <div class="body">
+
+                <h3>How do I check if my SPF record is valid?</h3>
+                <p>Enter your domain above. The checker finds the record, checks its syntax, follows every include and counts the DNS lookups. A valid record starts with v=spf1, appears only once, stays within 10 lookups and ends with ~all or -all.</p>
+                <h3>What does "too many DNS lookups" (PermError) mean?</h3>
+                <p>SPF allows at most 10 DNS lookups while a receiver evaluates the record. Each include, a, mx, exists and redirect costs one, and nested includes count too. Past 10 the result is PermError, which many receivers treat as a fail. Remove services you no longer use, or replace an include with the ip4 ranges it stands for.</p>
+                <h3>Should my SPF record end with ~all or -all?</h3>
+                <p>~all (softfail) is the common choice and is safe while you are still finding every service that sends for you. -all (fail) is stricter. With DMARC in place, receivers act on the DMARC policy either way.</p>
+                <h3>Can a domain have two SPF records?</h3>
+                <p>No. Two TXT records that start with v=spf1 make SPF fail with PermError. Merge them into one record that lists every include.</p>
+                <h3>Does SPF work when email is forwarded?</h3>
+                <p>Not on its own. A forwarded message arrives from the forwarder's server, which the original sender's SPF record does not list. Forwarded mail relies on DKIM instead.</p>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
             <h2>More tools</h2>

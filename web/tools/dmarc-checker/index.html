@@ -3,19 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>DMARC checker: look up and explain a DMARC record - CatchAll.mx</title>
-    <meta name="description" content="Free DMARC record checker. Finds the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.">
+    <title>DMARC Checker: Look Up and Validate a DMARC Record</title>
+    <meta name="description" content="Free DMARC record checker. Looks up and validates the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/tools/dmarc-checker/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/tools/dmarc-checker/">
-    <meta property="og:title" content="DMARC checker: look up and explain a DMARC record - CatchAll.mx">
-    <meta property="og:description" content="Free DMARC record checker. Finds the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.">
+    <meta property="og:title" content="DMARC Checker: Look Up and Validate a DMARC Record">
+    <meta property="og:description" content="Free DMARC record checker. Looks up and validates the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="stylesheet" href="/site.css?v=5">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "DMARC record checker", "url": "https://catchall.mx/tools/dmarc-checker/", "description": "Free DMARC record checker. Looks up and validates the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where is a domain's DMARC record?", "acceptedAnswer": {"@type": "Answer", "text": "It is a TXT record on _dmarc.yourdomain.com, not on the domain itself, and it starts with v=DMARC1."}}, {"@type": "Question", "name": "Which DMARC policy should I use?", "acceptedAnswer": {"@type": "Answer", "text": "Start with p=none and a rua address to collect reports. Once the reports show every service sending for you passes, move to p=quarantine and then p=reject."}}, {"@type": "Question", "name": "Does p=none protect my domain?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only asks for reports; forged mail is delivered as before. It is the right first step, not the place to stay."}}, {"@type": "Question", "name": "Do I need DMARC?", "acceptedAnswer": {"@type": "Answer", "text": "Gmail and Yahoo require a DMARC record from domains that send in bulk, and without one anyone can send mail that claims to be from your domain with nothing telling receivers to refuse it."}}]}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "DMARC checker", "item": "https://catchall.mx/tools/dmarc-checker/"}]}</script>
 </head>
 <body>
     <header class="top">
@@ -27,7 +30,7 @@
     <main>
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/tools/">DNS tools</a></p>
-            <h1>DMARC checker</h1>
+            <h1>DMARC record checker</h1>
             <p class="lede">Shows a domain's DMARC record, what each part of it means, and whether forged mail using the domain is stopped or still delivered.</p>
             <div class="check" data-tool="dmarc" style="margin-top:30px">
                 <label for="domain">Domain to look up</label>
@@ -74,6 +77,19 @@
                 <p>With more than one, receivers ignore DMARC for the domain entirely.</p>
                 <h3>No rua address</h3>
                 <p>The policy still works, but you never see who is sending as your domain, which is most of what makes DMARC useful.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Questions</h2>
+            <div class="body">
+
+                <h3>Where is a domain's DMARC record?</h3>
+                <p>It is a TXT record on <code>_dmarc.yourdomain.com</code>, not on the domain itself, and it starts with <code>v=DMARC1</code>.</p>
+                <h3>Which DMARC policy should I use?</h3>
+                <p>Start with <code>p=none</code> and a <code>rua</code> address to collect reports. Once the reports show every service sending for you passes, move to <code>p=quarantine</code> and then <code>p=reject</code>.</p>
+                <h3>Does p=none protect my domain?</h3>
+                <p>No. It only asks for reports; forged mail is delivered as before. It is the right first step, not the place to stay.</p>
+                <h3>Do I need DMARC?</h3>
+                <p>Gmail and Yahoo require a DMARC record from domains that send in bulk, and without one anyone can send mail that claims to be from your domain with nothing telling receivers to refuse it.</p>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
             <h2>More tools</h2>
