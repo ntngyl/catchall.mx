@@ -930,7 +930,8 @@ def stats_auth():
 @app.route('/stats/logout', methods=['POST'])
 def stats_logout():
     resp = app.make_response(('', 303, {'Location': '/stats/login'}))
-    resp.delete_cookie(STATS_COOKIE, path='/stats/')
+    resp.delete_cookie(STATS_COOKIE, path='/stats/')  # cookies set before it covered /quarantine
+    resp.delete_cookie(STATS_COOKIE, path='/')
     return resp
 
 
@@ -953,7 +954,7 @@ def stats_login():
                 expires = int(time.time()) + STATS_DAYS * 86400
                 resp = app.make_response(('', 303, {'Location': '/stats/'}))
                 resp.set_cookie(STATS_COOKIE, f"{expires}.{_stats_sign(expires, conf['secret'])}",
-                                max_age=STATS_DAYS * 86400, path='/stats/', secure=True, httponly=True, samesite='Lax')
+                                max_age=STATS_DAYS * 86400, path='/', secure=True, httponly=True, samesite='Lax')
                 return resp
             if r.incr(rl_key) == 1:
                 r.expire(rl_key, 3600)
