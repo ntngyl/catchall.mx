@@ -162,6 +162,7 @@ TOOLS = [
     ('SPF checker', 'Reads the SPF record term by term and counts its DNS lookups.', '/tools/spf-checker/'),
     ('DKIM checker', 'Finds a domain\'s DKIM keys and checks they are usable.', '/tools/dkim-checker/'),
     ('DMARC checker', 'Shows the DMARC policy and what it does to forged mail.', '/tools/dmarc-checker/'),
+    ('Email tester', 'Send a real email to a test address and see SPF, DKIM, DMARC and its spam score.', '/tools/email-tester/'),
 ]
 
 
@@ -1207,8 +1208,60 @@ def build_confirm():
          body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Confirm many domains', '/confirm/')])])
 
 
+# ------------------------------------------------------------------ email tester
+
+TESTER_BOX = """
+                <div class="tool" id="tester">
+                    <div class="field-row"><button class="btn" id="tester-start">Get a test address</button></div>
+                    <div id="tester-out"></div>
+                </div>"""
+
+TESTER_HOW = """
+                <ol class="steps">
+                    <li><b>Get a test address.</b><p>It is made for you alone and works for 30 minutes.</p></li>
+                    <li><b>Send a normal email to it.</b><p>From the mailbox, app or newsletter tool you want to check. Write it like a real message; an empty one scores worse than real mail would.</p></li>
+                    <li><b>Read the result.</b><p>SPF, DKIM and DMARC as a receiving server sees them, the sending server's reverse DNS, blocklists, and a spam score, each with what to change.</p></li>
+                </ol>"""
+
+
+def build_tester():
+    crumb = [('catchall.mx', '/'), ('DNS tools', '/tools/')]
+    body = head(crumb, 'Email tester: check SPF, DKIM and DMARC on a real email',
+                'Send one email to a test address and see exactly how a receiving server judges it: '
+                'SPF, DKIM, DMARC, the sending server and the spam score. Free, no sign-up.',
+                TESTER_BOX)
+    body += sec('How it works', TESTER_HOW)
+    q_html, q_ld = faq([
+        ('Why test a real email instead of the DNS records?',
+         'The records only say what should happen. A real message shows what does: which server actually sent it, '
+         'whether your provider signs it with DKIM, and whether the domain in the From address lines up with the one SPF '
+         'and DKIM checked. That last part, DMARC alignment, is where most setups go wrong and only shows up on a real message.'),
+        ('Is my email stored?',
+         'No. The message is read once, in memory, and thrown away. Only the result (pass or fail for each check, the '
+         'sending domain and server, the spam score) is kept, and it is deleted when the test address expires 30 minutes after you created it.'),
+        ('Nothing shows up. What now?',
+         'Check that you sent to the exact address, and that it has not expired. If your server is on a major blocklist, '
+         'our server refuses the connection before the message arrives; that alone tells you the problem is the sending server.'),
+        ('SPF passes but DMARC fails. Why?',
+         'SPF checks the bounce address, which many services set to their own domain. DMARC needs SPF or DKIM to pass for '
+         'the domain in the From address. The fix is usually to turn on DKIM signing for your own domain at the service you send with.'),
+        ('What spam score is good?',
+         'Under 6 is fine. From 6, many filters put mail in spam; from 15, most reject it. The table lists the rules '
+         'that added the most points, which is where to start.'),
+    ])
+    body += q_html
+    body += other_tools('/tools/email-tester/')
+    body += '\n        <script src="/tester.js?v=1" defer></script>'
+    d = ('Free email tester: send an email to a test address and see its SPF, DKIM and DMARC results, '
+         'reverse DNS, blocklists and spam score, with what to fix. Nothing is stored.')
+    page('tools/email-tester', 'Email Tester: Check SPF, DKIM and DMARC on a Real Email', d, body, 'tools',
+         ld=[tool_ld('Email tester', '/tools/email-tester/', d), q_ld,
+             crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('Email tester', '/tools/email-tester/')])])
+
+
 if __name__ == '__main__':
     build_tools()
+    build_tester()
     build_confirm()
     build_guides()
     build_compare()

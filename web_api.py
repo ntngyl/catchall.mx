@@ -165,6 +165,28 @@ def api_confirm_bulk():
     return jsonify({'results': request_bulk_confirmation(names)})
 
 
+@app.route('/api/tester/new', methods=['POST'])
+def api_tester_new():
+    """A one-time address for the email tester, valid 30 minutes."""
+    import mail_tester
+    if _over_limit('tester', 20):
+        return jsonify({'error': 'Too many test addresses from your connection. Please try again in an hour.'}), 429
+    token = mail_tester.new_test()
+    return jsonify({'token': token, 'address': mail_tester.address(token), 'expires_in': mail_tester.TTL})
+
+
+@app.route('/api/tester/<token>')
+def api_tester_get(token):
+    """The tester's verdict for one address: waiting, done, or gone after 30 minutes."""
+    import mail_tester
+    if _over_limit('testerpoll', 1500):
+        return jsonify({'error': 'Too many requests. Please try again later.'}), 429
+    data = mail_tester.get(token.lower())
+    if not data:
+        return jsonify({'state': 'expired'})
+    return jsonify(data)
+
+
 @app.route('/api/check-address')
 def api_check_address():
     """What happens to mail for one address at a domain, under its DNS rules. Nothing is stored."""

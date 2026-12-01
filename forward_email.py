@@ -176,6 +176,16 @@ def main():
     local, domain = recipient.rsplit('@', 1)
     domain = domain.lower()
 
+    # Email tester: test-<token>@catchall.mx is analysed, never forwarded or stored
+    if domain == 'catchall.mx':
+        from mail_tester import token_from_local, handle
+        if token_from_local(local):
+            extra = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a)
+            raw = sys.stdin.buffer.read()
+            state = handle(local, raw, extra.get('sender', ''), extra.get('ip', ''), extra.get('helo', ''))
+            log(f"Email tester message: {state}")
+            sys.exit(0)
+
     log(f"Processing email for {domain}")
 
     # Rules come from the domain's DNS: default forward, per-address routes,

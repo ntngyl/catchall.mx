@@ -188,6 +188,14 @@ async def process_request(req):
         logging.warning(f"Blocked disposable domain: {domain}")
         return "action=550 5.1.1 Domain blocked due to abuse\n\n"
 
+    # Email tester addresses on catchall.mx itself: accepted only while requested
+    if domain == 'catchall.mx':
+        from mail_tester import token_from_local, is_waiting
+        tok = token_from_local(recipient.rsplit('@', 1)[0])
+        if tok and is_waiting(tok):
+            logging.info("Accepting email for the email tester")
+            return "action=DUNNO\n\n"
+
     # Get DNS configuration
     config = get_dns_config(domain)
     if config == 'tempfail':
