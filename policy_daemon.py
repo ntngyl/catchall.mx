@@ -41,6 +41,7 @@ def get_dns_config(domain):
     """Parse catchall-* TXT records from DNS"""
     config = {
         'forward': None,
+        'webhook': None,
         'limit': DOMAIN_DEFAULT_LIMIT,
         'spam': 'moderate',
         'size': MAX_SIZE_MB,
@@ -53,6 +54,8 @@ def get_dns_config(domain):
             
             if txt.startswith('catchall-forward='):
                 config['forward'] = txt.split('=', 1)[1]
+            elif txt.startswith('catchall-webhook='):
+                config['webhook'] = txt.split('=', 1)[1].strip()
             elif txt.startswith('catchall-limit='):
                 try:
                     config['limit'] = max(1, min(int(txt.split('=', 1)[1]), DOMAIN_MAX_LIMIT))
@@ -72,7 +75,7 @@ def get_dns_config(domain):
         logging.error(f"DNS lookup failed for {domain}: {e}")
         return 'tempfail'
     
-    return config if config['forward'] else None
+    return config if (config['forward'] or config['webhook']) else None
 
 def check_rate_limit(domain, limit_per_day):
     """Check and enforce rate limits"""
@@ -209,19 +212,19 @@ async def process_request(req):
     target = config['forward']
     try:
         rules = load_config(domain)
-        if not rules.lookup_failed and rules.forward:
+        if not rules.lookup_failed and (rules.forward or rules.webhook):
             action, target = resolve(rules, recipient.rsplit('@', 1)[0])
             if action == 'reject':
                 logging.info(f"Address refused by {domain} rules ({target})")
                 return "action=550 5.1.1 Address not accepted by this domain\n\n"
-            if is_blocked_target(target):
+            if target and is_blocked_target(target):
                 logging.warning(f"Blocked abusive routed target for {domain}")
                 return "action=550 5.7.1 Domain blocked due to abuse\n\n"
     except Exception as e:
         logging.error(f"Rule check failed for {domain}: {e}")
 
     # Block abusive forward targets, whichever domain points at them
-    if is_blocked_target(config['forward']):
+    if config['forward'] and is_blocked_target(config['forward']):
         logging.warning(f"Blocked abusive forward target for {domain}: {config['forward']}")
         return "action=550 5.7.1 Domain blocked due to abuse\n\n"
 

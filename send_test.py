@@ -21,15 +21,15 @@ FROM = 'test@catchall.mx'
 def pick_address(domain):
     """A made-up address the domain's rules accept. Returns (address, destination) or (None, reason)."""
     cfg = load_config(domain)
-    if cfg.lookup_failed or not cfg.forward:
+    if cfg.lookup_failed or not (cfg.forward or cfg.webhook):
         return None, 'no-config'
     candidates = [f'test-{secrets.token_hex(3)}']
     # With an allow-list, a made-up name is refused: use a listed name that is not a pattern
     candidates += [p for p in cfg.only + [n for n, _ in cfg.routes] if not any(c in p for c in '*?[')]
     for local in candidates:
         action, dest = resolve(cfg, local)
-        if action == 'forward':
-            return f'{local}@{domain}', dest
+        if action in ('forward', 'webhook'):
+            return f'{local}@{domain}', dest or 'your webhook'
     return None, 'no-address'
 
 

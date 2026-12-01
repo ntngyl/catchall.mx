@@ -165,6 +165,29 @@ def api_confirm_bulk():
     return jsonify({'results': request_bulk_confirmation(names)})
 
 
+@app.route('/api/webhook/verify', methods=['POST'])
+def api_webhook_verify():
+    """Send the one-time challenge to a domain's webhook now and say how it answered."""
+    import webhook
+    from routing import load_config
+    data = request.get_json(silent=True) or {}
+    domain = _domain_arg(data.get('domain', ''))
+    if not domain:
+        return jsonify({'error': 'Enter the domain name, for example example.com.'}), 400
+    if _over_limit('webhookverify', 20):
+        return jsonify({'error': 'Too many attempts from your connection. Please try again in an hour.'}), 429
+    if not _mx_points_here(domain):
+        return jsonify({'error': "Point the domain's MX record to mail.catchall.mx first."}), 400
+    cfg = load_config(domain)
+    if not cfg.webhook:
+        return jsonify({'error': 'This domain has no catchall-webhook record.'}), 400
+    if webhook.is_verified(domain, cfg.webhook):
+        return jsonify({'ok': True, 'message': 'Already verified. Mail is posted to the webhook.'})
+    ok, message = webhook.verify(domain, cfg.webhook)
+    logging.info(f"Webhook verification from the website for {domain}: {'ok' if ok else 'failed'}")
+    return jsonify({'ok': ok, 'message': message})
+
+
 @app.route('/api/tester/new', methods=['POST'])
 def api_tester_new():
     """A one-time address for the email tester, valid 24 hours."""
@@ -253,9 +276,8 @@ def api_send_test():
     check = check_domain(raw, is_abuse_blocked=is_abuse_blocked)
     if check.get('status') != 'ready':
         return jsonify({'error': 'The DNS records are not complete yet. Finish the setup first.'}), 400
-    targets = check.get('targets') or []
-    if not targets or not all(t.get('confirmed') for t in targets):
-        return jsonify({'error': 'Confirm the mailbox first. The test can only go to an inbox that has confirmed.'}), 400
+    if not check.get('verified'):
+        return jsonify({'error': 'Confirm the mailbox (or verify the webhook) first. The test only goes where the owner has agreed.'}), 400
 
     domain = check['domain']
     if not r.set(f"rl:test:dom:{domain}", 1, nx=True, ex=60):

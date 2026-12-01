@@ -4,7 +4,9 @@ CatchAll.mx - per-address rules, configured only in the user's DNS
 
 TXT records on the domain itself (nothing is stored on our side):
 
-  catchall-forward=you@example.com            default destination (required)
+  catchall-forward=you@example.com            default destination
+  catchall-webhook=https://example.com/hook   POST each email as JSON (see webhook.py);
+                                              with no catchall-forward, mail goes only there
   catchall-route=billing:accounts@example.com send one address elsewhere
   catchall-block=oldshop,news-*               refuse these addresses
   catchall-only=info,sales,me                 refuse everything except these
@@ -41,6 +43,7 @@ class Config:
         self.routes = []      # [(pattern, target)]
         self.block = []       # [pattern]
         self.only = []        # [pattern]
+        self.webhook = None   # https URL, or None
         self.errors = []      # human-readable problems, for the DNS checker
         self.lookup_failed = False
 
@@ -65,6 +68,9 @@ def parse_txt(values):
         if 'catchall-forward=' in txt and cfg.forward is None:
             parts = txt.split('catchall-forward=', 1)[1].split()
             cfg.forward = parts[0] if parts else None
+        elif txt.startswith('catchall-webhook=') and cfg.webhook is None:
+            url = txt.split('=', 1)[1].strip().split()
+            cfg.webhook = url[0] if url else None
         elif txt.startswith('catchall-route='):
             for item in _items(txt.split('=', 1)[1]):
                 name, sep, target = item.partition(':')
@@ -130,6 +136,8 @@ def resolve(cfg, local):
         return 'forward', dict(cfg.routes)[hit]
     if cfg.forward:
         return 'forward', cfg.forward
+    if cfg.webhook:
+        return 'webhook', None        # webhook-only domain: no mailbox
     return 'reject', 'no-forward'
 
 

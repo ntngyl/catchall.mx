@@ -216,6 +216,9 @@ def _check_forward(res, domain, result, issues):
     if spam is not None and spam not in ('strict', 'moderate', 'off'):
         _issue(issues, 'warning', f"catchall-spam=\"{spam}\" is not valid. Use strict, moderate or off.")
 
+    if forward is None and any(t.startswith('catchall-webhook=') for t in values):
+        return None          # webhook-only domain: no mailbox needed (see check_domain)
+
     if forward is None:
         if near_miss:
             _issue(issues, 'error',
@@ -390,7 +393,31 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
     mx_ok = result['mx_record'].get('valid', False)
     forward_ok = forward_to is not None
 
-    if mx_ok and forward_ok and is_abuse_blocked:
+    # Webhook (catchall-webhook=https://...): checked here, verified by a challenge
+    webhook_ok = False
+    if exists:
+        try:
+            from routing import parse_txt
+            hook = parse_txt(_txt_values(res, domain)).webhook
+        except Exception:
+            hook = None
+        if hook:
+            import webhook as _wh
+            info = {'url': hook, 'valid': True, 'verified': False, 'problem': None}
+            try:
+                host, _ = _wh.check_url(hook)
+                _wh.public_address(host)
+                info['verified'] = _wh.is_verified(domain, hook)
+            except _wh.WebhookError as e:
+                info['valid'], info['problem'] = False, str(e)
+                _issue(issues, 'error', f"Webhook URL problem: {e}")
+            result['webhook'] = info
+            webhook_ok = info['valid']
+            if info['valid'] and not info['verified']:
+                _issue(issues, 'info', "One step left for the webhook: it has to answer a one-time challenge. "
+                                       "Use the Verify webhook button below; the docs show the two lines it takes.")
+
+    if mx_ok and (forward_ok or webhook_ok) and is_abuse_blocked:
         try:
             if is_abuse_blocked(domain, forward_to):
                 result['status'] = 'blocked'
@@ -402,7 +429,18 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
         except Exception:
             pass
 
-    if mx_ok and forward_ok:
+    if mx_ok and webhook_ok and not forward_ok:
+        result['status'] = 'ready'
+        result['message'] = 'Your domain is configured correctly! Mail is posted to your webhook.'
+        result['verified'] = result['webhook']['verified']
+        result['targets'] = []
+        try:
+            from routing import parse_txt
+            cfg = parse_txt(_txt_values(res, domain))
+            result['delivery'] = _delivery(domain, cfg, [], _txt_values(res, domain))
+        except Exception:
+            pass
+    elif mx_ok and forward_ok:
         result['status'] = 'ready'
         result['message'] = 'Your domain is configured correctly!'
         if result['dkim']['enabled']:
@@ -431,6 +469,8 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
                     'declined': is_blocked(domain, t),
                 })
             if result['targets'] and not all(t['confirmed'] for t in result['targets']):
+                result['verified'] = False
+            if result.get('webhook') and not result['webhook']['verified']:
                 result['verified'] = False
             result['delivery'] = _delivery(domain, cfg, result['targets'], _txt_values(res, domain))
         except Exception:

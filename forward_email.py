@@ -167,6 +167,28 @@ def forward_email_now(domain, forward_to, email_content):
     log(f"Failed to forward to {forward_to} - all MX servers failed, deferring for retry")
     sys.exit(EX_TEMPFAIL)
 
+def deliver_to_webhook(domain, url, recipient, email_content, auth_result):
+    """POST the email to the domain's webhook, or defer the whole delivery."""
+    import hashlib
+    import webhook
+    from mail_tester import unsrs
+    extra = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a)
+    if not webhook.ensure_verified(domain, url):
+        log(f"Webhook for {domain} has not answered its challenge yet - deferring")
+        sys.exit(EX_TEMPFAIL)
+    raw = email_content.encode('utf-8', 'surrogateescape')
+    delivery_id = f"{extra.get('qid', 'x')}-{hashlib.sha256(recipient.lower().encode()).hexdigest()[:8]}"
+    auth = {'spf': auth_result.get('spf_reason'), 'dkim': auth_result.get('dkim_reason'),
+            'passed': bool(auth_result.get('overall_pass')),
+            'suspicious_score': auth_result.get('suspicious_score')}
+    payload = webhook.build_payload(raw, domain, recipient, unsrs(extra.get('sender', '')), delivery_id, auth)
+    ok, why = webhook.deliver(domain, url, payload)
+    if not ok:
+        log(f"Webhook delivery for {domain} failed ({why}) - deferring for retry")
+        sys.exit(EX_TEMPFAIL)
+    log(f"Posted to webhook for {domain} ({why})")
+
+
 def main():
     if len(sys.argv) < 2:
         log("Error: No recipient specified")
@@ -194,7 +216,7 @@ def main():
     if cfg.lookup_failed:
         log(f"DNS lookup failed for {domain} - deferring for retry")
         sys.exit(EX_TEMPFAIL)
-    if not cfg.forward:
+    if not cfg.forward and not cfg.webhook:
         log(f"No forward address found for {domain}")
         sys.exit(0)
 
@@ -202,15 +224,19 @@ def main():
     if action == 'reject':
         log(f"Address not accepted by {domain} rules ({forward_to}) - discarding email")
         sys.exit(0)
+    webhook_only = action == 'webhook'
 
-    routed = forward_to.lower() != cfg.forward.lower()
-    log(f"Forward address: {forward_to}" + (" (routed)" if routed else ""))
+    if webhook_only:
+        log(f"Webhook-only domain {domain}")
+    else:
+        routed = forward_to.lower() != (cfg.forward or '').lower()
+        log(f"Forward address: {forward_to}" + (" (routed)" if routed else ""))
 
     if is_abuse_blocked(domain, forward_to):
         log(f"Domain {domain} / target {forward_to} is on the abuse blocklist - discarding email")
         sys.exit(0)
 
-    if is_blocked(domain, forward_to):
+    if not webhook_only and is_blocked(domain, forward_to):
         log(f"Domain {domain} is BLOCKED by {forward_to} - discarding email")
         sys.exit(0)
 
@@ -247,11 +273,19 @@ def main():
     if not auth_result['overall_pass']:
         log(f"Sender auth failed for {domain}: SPF={auth_result['spf_reason']}, DKIM={auth_result['dkim_reason']}")
         quarantine, score = should_quarantine(email_content, subject, spam_level)
-        if quarantine:
+        auth_result['suspicious_score'] = score
+        if quarantine and not webhook_only:   # webhook receivers get the verdict in the payload instead
             log(f"Quarantining email for {domain} (score={score})")
             from quarantine_manager import quarantine_email
             quarantine_email(domain, email_content, reason='sender_auth_fail', score=score, target=forward_to)
             sys.exit(0)
+
+    # Webhook first: if it fails, the whole delivery is retried by Postfix, so
+    # mail is never forwarded without also reaching the webhook
+    if cfg.webhook:
+        deliver_to_webhook(domain, cfg.webhook, recipient, email_content, auth_result)
+    if webhook_only:
+        sys.exit(0)
 
     # Forward only to a destination that confirmed it wants this domain's mail
     qname = queue_name(domain, forward_to, cfg.forward)

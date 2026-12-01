@@ -13,6 +13,8 @@ Facts on this page were last reviewed on 25 November 2026.
 
 The confirmation exists so that nobody can point a domain at someone else's mailbox. Someone with many domains can list them at https://catchall.mx/confirm/ and confirm them all with one email; the link confirms exactly the listed domains. A mailbox receives at most five confirmation emails a day. The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
 
+Developers can add catchall-webhook=https://... to have each email POSTed as signed JSON (sender, subject, text, HTML, attachments), with or without a forward address; see https://catchall.mx/docs/webhooks/.
+
 To stop using the service, delete the two records. There is no account to close.
 
 ## All DNS records

@@ -1064,6 +1064,8 @@ Facts on this page were last reviewed on {CHECKED}.
 
 The confirmation exists so that nobody can point a domain at someone else's mailbox. Someone with many domains can list them at {SITE}/confirm/ and confirm them all with one email; the link confirms exactly the listed domains. A mailbox receives at most five confirmation emails a day. The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
 
+Developers can add catchall-webhook=https://... to have each email POSTed as signed JSON (sender, subject, text, HTML, attachments), with or without a forward address; see {SITE}/docs/webhooks/.
+
 To stop using the service, delete the two records. There is no account to close.
 
 ## All DNS records
@@ -1259,9 +1261,138 @@ def build_tester():
              crumbs_ld([('catchall.mx', '/'), ('DNS tools', '/tools/'), ('Email tester', '/tools/email-tester/')])])
 
 
+# ------------------------------------------------------------------ webhook docs
+
+WEBHOOK_PAYLOAD = '''{
+  "event": "email.received",
+  "id": "4Dk2x7Q1-9f3a2b1c",
+  "domain": "yourdomain.com",
+  "recipient": "orders@yourdomain.com",
+  "envelope_from": "ann@example.org",
+  "from": {"name": "Ann", "address": "ann@example.org"},
+  "to": [{"name": "", "address": "orders@yourdomain.com"}],
+  "cc": [],
+  "reply_to": [],
+  "subject": "Order #1042",
+  "date": "Tue, 01 Dec 2026 14:00:00 +0000",
+  "message_id": "&lt;CAJb...@mail.gmail.com&gt;",
+  "in_reply_to": null,
+  "headers": [["From", "Ann &lt;ann@example.org&gt;"], ["Subject", "Order #1042"]],
+  "text": "Hi, here is my order...",
+  "html": "&lt;p&gt;Hi, here is my order...&lt;/p&gt;",
+  "attachments": [
+    {"filename": "order.pdf", "content_type": "application/pdf", "size": 18231,
+     "content_id": null, "content_base64": "JVBERi0xLjQK..."}
+  ],
+  "auth": {"spf": "...", "dkim": "...", "passed": true, "suspicious_score": null},
+  "size": 24712,
+  "received_at": 1796134091
+}'''
+
+WEBHOOK_PY = '''import hashlib, hmac, json, time
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+SECRET = "whsec_..."   # from the verification request; keep it out of your code repo
+
+@app.post("/inbound-mail")
+def inbound():
+    data = request.get_json()
+    if data.get("type") == "url_verification":
+        # Store data["secret"] somewhere safe, then answer with the challenge
+        return {"challenge": data["challenge"]}
+
+    sig = dict(p.split("=", 1) for p in request.headers["X-Catchall-Signature"].split(","))
+    signed = sig["t"].encode() + b"." + request.get_data()
+    expected = hmac.new(SECRET.encode(), signed, hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(expected, sig["v1"]) or abs(time.time() - int(sig["t"])) > 300:
+        abort(401)
+
+    print(data["recipient"], data["subject"])   # your code here
+    return "", 204'''
+
+WEBHOOK_JS = '''import crypto from "node:crypto";
+import express from "express";
+
+const app = express();
+const SECRET = process.env.CATCHALL_SECRET;   // from the verification request
+
+app.post("/inbound-mail", express.raw({ type: "application/json", limit: "40mb" }), (req, res) =&gt; {
+  const data = JSON.parse(req.body);
+  if (data.type === "url_verification") return res.json({ challenge: data.challenge });
+
+  const sig = Object.fromEntries(req.get("X-Catchall-Signature").split(",").map((p) =&gt; p.split("=")));
+  const expected = crypto.createHmac("sha256", SECRET).update(`${sig.t}.`).update(req.body).digest("hex");
+  const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;
+  if (!fresh || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1))) return res.sendStatus(401);
+
+  console.log(data.recipient, data.subject);   // your code here
+  res.sendStatus(204);
+});
+
+app.listen(3000);'''
+
+
+def build_webhook_docs():
+    crumb = [('catchall.mx', '/')]
+    body = head(crumb, 'Webhooks: receive email as JSON',
+                'Add one DNS record and every email to your domain is POSTed to your URL as JSON: sender, subject, '
+                'text, HTML and attachments. Free, no account, nothing stored.')
+    body += sec('Set it up', f'''
+                <ol class="steps">
+                    <li><b>Point the domain\'s mail here.</b><p>An MX record: host <code>@</code>, value <code>{MX_HOST}</code>, priority 10.</p></li>
+                    <li><b>Add the webhook record.</b><p>A TXT record on the domain itself:</p>
+                        <div class="rec"><span class="t">TXT</span><span class="v">catchall-webhook=https://yourapp.com/inbound-mail</span><button class="copy" data-copy="catchall-webhook=https://yourapp.com/inbound-mail">Copy</button></div>
+                        <p>With no <code>catchall-forward</code> record, mail goes only to the webhook. With both, each email is posted to the webhook and also forwarded to the inbox.</p></li>
+                    <li><b>Answer the challenge once.</b><p>Check the domain on the <a href="/">homepage</a> and click <b>Verify webhook</b> (or just send it an email). We POST a one-time challenge; your endpoint answers with it, as in the code below. It also brings your signing secret.</p></li>
+                    <li><b>Send a test.</b><p>The homepage checker then offers <b>Send me a test email</b>, which goes through the real mail path to your endpoint.</p></li>
+                </ol>''')
+    body += sec('The verification request', '''
+                <p>A POST with <code>X-Catchall-Event: url_verification</code> and this body:</p>
+                <pre><code>{"type": "url_verification", "domain": "yourdomain.com",
+ "challenge": "q3Vf...", "secret": "whsec_...", "docs": "https://catchall.mx/docs/webhooks/"}</code></pre>
+                <p>Answer HTTP 200 with a body that contains the <code>challenge</code> value, for example <code>{"challenge": "q3Vf..."}</code>. Save the <code>secret</code>: it signs every delivery and is only ever sent to your endpoint. Verification lasts 30 days and renews with every delivery your endpoint accepts.</p>''',
+                'Proves the endpoint wants this domain\'s mail.')
+    body += sec('Each email', f'''
+                <p>A POST with <code>Content-Type: application/json</code>, <code>X-Catchall-Event: email.received</code>, <code>X-Catchall-Delivery</code> (the <code>id</code>, the same on retries) and <code>X-Catchall-Signature</code>.</p>
+                <pre><code>{WEBHOOK_PAYLOAD}</code></pre>
+                <ul>
+                    <li><code>text</code> and <code>html</code> are <code>null</code> when the message has no such part.</li>
+                    <li>Attachments are included in full, base64-encoded. Messages are at most 20 MB.</li>
+                    <li><code>headers</code> keeps every header, in order, as name/value pairs.</li>
+                    <li><code>envelope_from</code> is the sender\'s bounce address; <code>from</code> is what a mail program shows.</li>
+                </ul>''', 'The payload.')
+    body += sec('Check the signature', f'''
+                <p><code>X-Catchall-Signature: t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, where <code>v1</code> is HMAC-SHA256 of <code>"&lt;t&gt;." + raw request body</code> with your secret. Compute it over the raw bytes, before parsing the JSON, and reject old timestamps.</p>
+                <h3>Python (Flask)</h3>
+                <pre><code>{WEBHOOK_PY.replace('<', '&lt;').replace('>', '&gt;')}</code></pre>
+                <h3>Node.js (Express)</h3>
+                <pre><code>{WEBHOOK_JS}</code></pre>''')
+    body += sec('Delivery and retries', '''
+                <ul>
+                    <li>Any 2xx answer counts as delivered. Anything else, a timeout (15 seconds) or a connection error, and the email is retried: after a few minutes, then less often, for up to 5 days. The sender gets a bounce only if every retry fails.</li>
+                    <li>Retries carry the same <code>id</code>, so you can ignore duplicates.</li>
+                    <li>With a forward address too, the webhook is posted first; the inbox copy goes out once the webhook has accepted it.</li>
+                    <li>The URL must be <code>https://</code> on port 443, use a host name (not an IP) that resolves to public addresses only. Redirects are not followed.</li>
+                    <li>Address rules (<code>catchall-block</code>, <code>catchall-only</code>) and the daily limit apply as for forwarding. Obvious spam is dropped; doubtful mail is delivered with <code>auth.passed: false</code> and a <code>suspicious_score</code>, so you decide.</li>
+                    <li>Nothing is stored on our side: the email is posted and gone. While it waits for a retry it sits only in the mail server\'s own queue.</li>
+                </ul>''')
+    q_html, q_ld = faq([
+        ('Is there a limit?', 'The same as forwarding: 100 emails a day per domain by default, up to 500 with a catchall-limit record.'),
+        ('Can different addresses go to different webhooks?', 'Not yet. One webhook per domain receives every accepted address; the recipient field says which one it was.'),
+        ('How do I change the URL?', 'Change the TXT record. A new URL gets its own challenge and its own secret.'),
+        ('Can I reply to the emails?', 'This only receives. Reply from your own mail system to the address in from or reply_to.'),
+    ])
+    body += q_html
+    page('docs/webhooks', 'Inbound Email Webhook: Receive Email as JSON, Free',
+         'Receive email at your domain as a JSON webhook: one DNS record, signed requests, attachments included, retries for 5 days. Free, no account.',
+         body, '', ld=[q_ld, crumbs_ld([('catchall.mx', '/'), ('Webhooks', '/docs/webhooks/')])])
+
+
 if __name__ == '__main__':
     build_tools()
     build_tester()
+    build_webhook_docs()
     build_confirm()
     build_guides()
     build_compare()

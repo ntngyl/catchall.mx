@@ -353,6 +353,7 @@
                         <li><a href="/tools/email-tester/">Email tester</a>: send a real email to a test address and see its SPF, DKIM and DMARC results and spam score. Nothing is stored.</li>
                     </ul>
                     <p class="soft">Or check all four at once with the <a href="/tools/">email DNS checker</a>.</p>
+                    <p class="soft">Building something? <a href="/docs/webhooks/">Receive your domain's email as JSON webhooks</a>, free.</p>
                 </div>
             </div>
         </section>
@@ -362,7 +363,7 @@
                 <h2>Lately<small>What changed, most recent first.</small></h2>
                 <div class="body">
                     <ul class="log">
-                        <li><time>Dec 2026</time><span>Confirm many domains with one email (<a href="/confirm/">/confirm/</a>). A "Send me a test" button and a "Mail not arriving?" check. Higher limits for people with many domains. A blog and catch-all guides for Google Workspace and Microsoft 365.</span></li>
+                        <li><time>Dec 2026</time><span>Webhooks: get every email as JSON with one DNS record (<a href="/docs/webhooks/">docs</a>). An <a href="/tools/email-tester/">email tester</a>. Confirm many domains with one email (<a href="/confirm/">/confirm/</a>). A "Send me a test" button and a "Mail not arriving?" check. Higher limits for people with many domains. A blog and catch-all guides for Google Workspace and Microsoft 365.</span></li>
                         <li><time>Nov 2026</time><span>Added rules for single addresses, the record builder, and a button to send the confirmation email yourself.</span></li>
                         <li><time>Nov 2026</time><span>Shortened how long anything is kept: waiting mail 24 hours, logs 7 days. Removed Google Analytics from this site.</span></li>
                         <li><time>Nov 2026</time><span>Moved to a new server with a proper mail setup, so forwarded mail is signed and far less likely to be marked as spam.</span></li>
@@ -477,6 +478,11 @@
                     if (forward && forward.valid) {
                         html += item('success', `Forwards to <span class="mono">${esc(forward.value)}</span>`);
                     }
+                    const hook = data.webhook;
+                    if (hook && hook.valid) {
+                        html += item(hook.verified ? 'success' : 'info', `Posts each email to <span class="mono">${esc(hook.url)}</span>` +
+                            (hook.verified ? ' (verified)' : ''), hook.verified ? 'success' : 'warning');
+                    }
 
                     // Specific problems found, each with what to change
                     (data.issues || []).forEach((issue) => {
@@ -503,9 +509,15 @@
                     }
                     const targets = data.targets || [];
                     const waiting = targets.filter((t) => !t.confirmed);
-                    if (data.status === 'ready' && targets.length && !waiting.length) {
-                        html += `<div class="result-item success"><span class="ic" aria-label="OK">✓</span><div><b>Confirmed. Forwarding is active.</b>` +
-                            `<span class="fix">See it for yourself: we send an email to a made-up address at ${esc(data.domain)}, and it should land in your inbox.</span>` +
+                    if (data.status === 'ready' && hook && hook.valid && !hook.verified) {
+                        html += `<div class="result-item confirm"><div></div><div><b>Last step: verify the webhook</b>` +
+                            `<span class="fix">We send it a one-time challenge; it has to answer with the challenge value. <a href="/docs/webhooks/">How to answer it</a>.</span>` +
+                            `<button class="btn small" id="verify-hook">Verify webhook</button><div id="hook-out"></div></div></div>`;
+                    }
+                    const allSet = data.status === 'ready' && data.verified && !waiting.length && (targets.length || (hook && hook.verified));
+                    if (allSet) {
+                        html += `<div class="result-item success"><span class="ic" aria-label="OK">✓</span><div><b>${targets.length ? 'Confirmed. Forwarding is active.' : 'Verified. Mail is posted to your webhook.'}</b>` +
+                            `<span class="fix">See it for yourself: we send an email to a made-up address at ${esc(data.domain)}, and it should ${targets.length ? 'land in your inbox' : 'reach your webhook'}.</span>` +
                             `<button class="btn small" id="send-test">Send me a test email</button><div id="test-out"></div></div></div>`;
                     }
                     if (data.status === 'ready' && waiting.length) {
@@ -531,6 +543,18 @@
                 }
 
                 resultsDiv.innerHTML = html;
+                const hookBtn = document.getElementById('verify-hook');
+                if (hookBtn) hookBtn.onclick = async () => {
+                    hookBtn.disabled = true; hookBtn.textContent = 'Sending challenge…';
+                    const outEl = document.getElementById('hook-out');
+                    try {
+                        const x = await (await fetch('/api/webhook/verify', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                                         body: JSON.stringify({domain: data.domain})})).json();
+                        outEl.innerHTML = `<div class="confirm-msg ${x.ok ? 'good' : 'bad'}">${esc(x.message || x.error)}</div>`;
+                        if (x.ok) setTimeout(checkDNS, 1200);
+                    } catch (e) { outEl.innerHTML = '<div class="confirm-msg bad">The request did not go through. Please try again.</div>'; }
+                    finally { hookBtn.disabled = false; hookBtn.textContent = 'Verify webhook'; }
+                };
                 const sendBtn = document.getElementById('send-confirm');
                 if (sendBtn) sendBtn.onclick = () => sendConfirmation(data.domain, sendBtn, document.getElementById('confirm-out'));
                 const addrBtn = document.getElementById('addr-btn');
