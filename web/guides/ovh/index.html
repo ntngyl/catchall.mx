@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OVHcloud Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on OVHcloud: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at OVHcloud. Free, no account.">
+    <title>OVHcloud Catch-All Email: No Built-In Option, and a Free Fix</title>
+    <meta name="description" content="OVHcloud has no catch-all setting. What it offers instead, and how to forward every address at a domain on OVHcloud to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/ovh/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/ovh/">
-    <meta property="og:title" content="OVHcloud Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on OVHcloud: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at OVHcloud. Free, no account.">
+    <meta property="og:title" content="OVHcloud Catch-All Email: No Built-In Option, and a Free Fix">
+    <meta property="og:description" content="OVHcloud has no catch-all setting. What it offers instead, and how to forward every address at a domain on OVHcloud to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,20 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on OVHcloud</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at OVHcloud and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">OVHcloud has no catch-all of its own. This page shows what it offers instead, and how to get a real catch-all for free with two DNS records at OVHcloud, in about two minutes.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Does OVHcloud have a catch-all?<small>Short answer: no.</small></h2>
+            <div class="body">
+
+                <p>OVHcloud's current email guides <b>do not offer a catch-all</b>. Users on OVHcloud's community forum report that the old MX Plan catch-all was switched off long ago, and that an alias with an empty name is refused. What OVHcloud has is a redirection for each address.</p>
+                <h3>The closest thing at OVHcloud</h3>
+                <ol class="steps"><li><b>Open the redirections.</b><p>In the OVHcloud Manager go to <b>Web Cloud</b> → <b>Emails</b> → <b>MX Plan</b>, choose the service and the domain, and open the <b>Redirections</b> tab. A domain without an email plan gets the free <b>Redirect</b> offer, with the same steps.</p></li><li><b>Create one redirection.</b><p>Click <b>Create a redirection</b>, fill in <b>From address</b> and <b>To address</b>, and click <b>Create</b>.</p></li><li><b>Repeat for every address you know of.</b><p>Mail to any other address is not delivered.</p></li></ol>
+                <p class="soft">Checked against <a href="https://docs.ovhcloud.com/en/guides/web-cloud/email-and-collaborative-solutions/common-email-features/feature-redirections.md">OVHcloud: using email aliases and redirections</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+                <div class="tip"><b>When catchall.mx is the better fit.</b> You want every address at the domain to arrive, not only the ones you set up. The steps below keep the domain's DNS at OVHcloud.</div>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Catch-all with catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +56,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at OVHcloud.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at OVHcloud.</small></h2>
             <div class="body">
 
                 <ol class="steps">

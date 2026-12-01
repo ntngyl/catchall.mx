@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IONOS Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on IONOS: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at IONOS. Free, no account.">
+    <title>IONOS Catch-All Email: How to Set It Up (2 Ways)</title>
+    <meta name="description" content="How to turn on a catch-all at IONOS with Mail Basic or Mail Business, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/ionos/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/ionos/">
-    <meta property="og:title" content="IONOS Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on IONOS: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at IONOS. Free, no account.">
+    <meta property="og:title" content="IONOS Catch-All Email: How to Set It Up (2 Ways)">
+    <meta property="og:description" content="How to turn on a catch-all at IONOS with Mail Basic or Mail Business, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,32 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on IONOS</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at IONOS and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">IONOS has a catch-all of its own, in Mail Basic or Mail Business. This page shows how to turn it on, and a second way that works with any DNS provider: catchall.mx, free, two DNS records, no account.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Two ways to do it<small>Both are below.</small></h2>
+            <div class="body">
+
+                <p>IONOS does a catch-all with an ordinary mailbox whose name is an asterisk: <code>*@yourdomain.com</code>. It works on <b>Mail Basic</b> and <b>Mail Business</b>, and takes up one of the plan's mailboxes.</p>
+                <table>
+                    <tr><td></td><td><b>IONOS Mail Basic or Mail Business</b></td><td><b>catchall.mx</b></td></tr>
+                    <tr><td>Cost</td><td>Uses one mailbox in your IONOS mail plan</td><td>Free</td></tr>
+                    <tr><td>DNS</td><td>Mail must be with IONOS</td><td>Any DNS provider, including IONOS</td></tr>
+                    <tr><td>Inboxes</td><td>One mailbox, can forward on</td><td>Any, chosen per address</td></tr>
+                    <tr><td>Rules by address</td><td>Each address is its own mailbox</td><td>Yes, with extra TXT records</td></tr>
+                </table>
+                <p><b>Use IONOS's own</b> if you already pay for an IONOS mail plan with a spare mailbox.</p>
+                <p><b>Use catchall.mx</b> if the domain has no IONOS mail plan, or you would rather not spend a mailbox on it. Mail goes straight to the inbox you already use.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 1: IONOS's own catch-all<small>Mail Basic or Mail Business.</small></h2>
+            <div class="body">
+<ol class="steps"><li><b>Open your email addresses.</b><p>Log in, click <b>Menu</b>, then <b>Email</b>. If you have several contracts, choose the one with the domain.</p></li><li><b>Create a mailbox.</b><p>Click <b>Create another mailbox</b> and choose the mail product, for example Mail Basic.</p></li><li><b>Name it *.</b><p>In the address field type a single <code>*</code>, choose the domain and set a password.</p></li><li><b>Forward it if you want.</b><p>To read the mail in another inbox, click <b>Add Forwarding Target</b> and enter that address. Otherwise read it in IONOS Webmail.</p></li><li><b>Save.</b><p>Agree and save. It can take a few minutes before mail arrives.</p></li></ol>
+                <h3>Good to know</h3><ul><li>The catch-all is a full mailbox, so the plan needs a free mailbox slot. Without one, IONOS offers to sell you another.</li><li>It does not work if the domain's mail goes to an outside server such as Microsoft 365.</li><li>To pause it, rename the address; it then works as a normal address. Deleting it deletes the mailbox and its mail.</li></ul>
+                <p class="soft">Checked against <a href="https://www.ionos.com/help/email/general-topics/creating-using-and-deactivating-a-catch-all-email-address/">IONOS: creating, using and deactivating a catch-all address</a>, <a href="https://www.ionos.com/help/email/setting-up-mail-basic/creating-an-ionos-email-address/">IONOS: creating an IONOS email address</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 2: catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +68,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at IONOS.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at IONOS.</small></h2>
             <div class="body">
 
                 <ol class="steps">

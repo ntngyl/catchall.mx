@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Squarespace Domains Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on Squarespace Domains: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Squarespace Domains. Free, no account.">
+    <title>Squarespace Domains Catch-All Email: How to Set It Up (2 Ways)</title>
+    <meta name="description" content="How to turn on a catch-all at Squarespace Domains with Email Forwarding, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/squarespace/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/squarespace/">
-    <meta property="og:title" content="Squarespace Domains Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on Squarespace Domains: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Squarespace Domains. Free, no account.">
+    <meta property="og:title" content="Squarespace Domains Catch-All Email: How to Set It Up (2 Ways)">
+    <meta property="og:description" content="How to turn on a catch-all at Squarespace Domains with Email Forwarding, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,32 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on Squarespace Domains</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at Squarespace Domains (formerly Google Domains) and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">Squarespace Domains (formerly Google Domains) has a catch-all of its own, in Email Forwarding. This page shows how to turn it on, and a second way that works with any DNS provider: catchall.mx, free, two DNS records, no account.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Two ways to do it<small>Both are below.</small></h2>
+            <div class="body">
+
+                <p>Squarespace Domains includes free <b>Email Forwarding</b>, and a forwarding rule from <code>*</code> catches every address at the domain.</p>
+                <table>
+                    <tr><td></td><td><b>Squarespace Domains Email Forwarding</b></td><td><b>catchall.mx</b></td></tr>
+                    <tr><td>Cost</td><td>Free with a Squarespace domain</td><td>Free</td></tr>
+                    <tr><td>DNS</td><td>Squarespace-managed domain</td><td>Any DNS provider, including Squarespace Domains</td></tr>
+                    <tr><td>Inboxes</td><td>One inbox per rule</td><td>Any, chosen per address</td></tr>
+                    <tr><td>Rules by address</td><td>Yes, up to 100 aliases</td><td>Yes, with extra TXT records</td></tr>
+                </table>
+                <p><b>Use Squarespace Domains's own</b> if the domain is managed at Squarespace and your inbox is not at iCloud, Yahoo or AOL.</p>
+                <p><b>Use catchall.mx</b> if your inbox is at iCloud, Yahoo or AOL, you want different addresses to go to different inboxes, or you want mail signed with your own domain's DKIM.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 1: Squarespace Domains's own catch-all<small>Email Forwarding.</small></h2>
+            <div class="body">
+<ol class="steps"><li><b>Open the domain's email settings.</b><p>In the domains dashboard, click the domain, then <b>Email</b>, and scroll to <b>Email Forwarding</b>.</p></li><li><b>Add a rule.</b><p>Click <b>Add rule</b>. Squarespace asks for your password or two-factor code; then click <b>Continue</b>.</p></li><li><b>Forward from *.</b><p>In <b>Forward from</b> type a single asterisk, <code>*</code>. Squarespace: this forwards mail sent to any alias at the domain to the same address.</p></li><li><b>Choose your inbox and save.</b><p>Enter the address in <b>Forward to</b> and click <b>Save</b>.</p></li><li><b>Verify.</b><p>Click the link Squarespace emails to that inbox. Until then the rule shows <b>Verification pending</b>, and forwarding can take 24 to 48 hours to start.</p></li></ol>
+                <h3>Good to know</h3><ul><li>Each rule forwards to one address. A rule for a specific alias wins over the <code>*</code> rule.</li><li>Squarespace does not forward to some providers: aol.com, yahoo.com, icloud.com, me.com, mac.com and centurylink.net.</li><li>Delete any existing DMARC record first, or setup fails. Squarespace adds its own MX, TXT and DMARC records.</li><li>It cannot be used while the domain has another email service, such as Google Workspace.</li><li>It only receives; there is no sending as the alias.</li></ul>
+                <p class="soft">Checked against <a href="https://support.squarespace.com/hc/en-us/articles/19000909092237-Email-forwarding-with-a-Squarespace-domain">Squarespace: email forwarding with a Squarespace domain</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 2: catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +68,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at Squarespace Domains.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at Squarespace Domains.</small></h2>
             <div class="body">
 
                 <ol class="steps">

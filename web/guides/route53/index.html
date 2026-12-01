@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Route 53 Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on Amazon Route 53: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Route 53. Free, no account.">
+    <title>Route 53 Catch-All Email: No Built-In Option, and a Free Fix</title>
+    <meta name="description" content="Route 53 has no catch-all setting. What it offers instead, and how to forward every address at a domain on Route 53 to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/route53/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/route53/">
-    <meta property="og:title" content="Route 53 Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on Amazon Route 53: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Route 53. Free, no account.">
+    <meta property="og:title" content="Route 53 Catch-All Email: No Built-In Option, and a Free Fix">
+    <meta property="og:description" content="Route 53 has no catch-all setting. What it offers instead, and how to forward every address at a domain on Route 53 to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,20 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on Amazon Route 53</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at Route 53 and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">Route 53 has no catch-all of its own. This page shows what it offers instead, and how to get a real catch-all for free with two DNS records at Route 53, in about two minutes.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Does Route 53 have a catch-all?<small>Short answer: no.</small></h2>
+            <div class="body">
+
+                <p>Route 53 only hosts DNS; it does not handle mail. The AWS way is <b>Amazon SES email receiving</b>: a receipt rule can match every address at a domain, but SES has no "forward" action. You store each message in S3 and write a Lambda function that sends it on through SES, with the IAM permissions, sending limits and DMARC handling that come with it. Amazon WorkMail is closing (no new customers since April 2026), so it is not an option.</p>
+                <h3>The closest thing at Route 53</h3>
+                <ol class="steps"><li><b>Receive with SES.</b><p>Verify the domain in SES, in one of the regions that support email receiving, and point the MX record at <code>inbound-smtp.&lt;region&gt;.amazonaws.com</code>.</p></li><li><b>Match every address.</b><p>Under <b>Email Receiving</b> → <b>Receipt rule sets</b>, create a rule whose recipient condition is the domain itself, such as <code>example.com</code>, which matches every address there.</p></li><li><b>Store and forward.</b><p>Add a <b>Deliver to S3 bucket</b> action, then a Lambda function you write that reads the message and re-sends it through SES. New SES accounts can send only 200 messages a day until AWS grants production access.</p></li></ol>
+                <p class="soft">Checked against <a href="https://docs.aws.amazon.com/ses/latest/dg/receiving-email-receipt-rules-console-walkthrough.html">AWS: receipt rules in the SES console</a>, <a href="https://docs.aws.amazon.com/workmail/latest/adminguide/workmail-end-of-support.html">AWS: WorkMail end of support</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+                <div class="tip"><b>When catchall.mx is the better fit.</b> You want a catch-all without writing and running code. Two records in the hosted zone and it works.</div>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Catch-all with catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +56,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at Route 53.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at Route 53.</small></h2>
             <div class="body">
 
                 <ol class="steps">

@@ -368,7 +368,7 @@ PROVIDERS = [
          host='Name', apex='@', mx=[('Mail server', MX_HOST, True), ('Priority', '10', False), ('TTL', 'Auto', False)],
          notes=['Paste TXT values without quote marks. Cloudflare adds them itself, and pasted quotes end up inside the value.',
                 'Leave TTL on Auto.',
-                'If Cloudflare Email Routing is switched on for the domain, turn it off first (under <b>Email</b>). It manages the domain\'s MX records itself, and a domain can only have one service receiving its mail.',
+                'If Cloudflare Email Routing is switched on for the domain, turn it off first (<b>Compute</b> → <b>Email Service</b> → <b>Email Routing</b>; older screens show it under <b>Email</b>). It manages the domain\'s MX records itself, and a domain can only have one service receiving its mail.',
                 'The orange "proxied" cloud does not apply to MX or TXT records. Your website keeps working exactly as before.']),
     dict(slug='godaddy', name='GoDaddy', ns='end in <code>domaincontrol.com</code>',
          open=['Log in and open your <b>Domain Portfolio</b>.', 'Choose the domain, then <b>DNS</b>.', 'Click <b>Add New Record</b> for each record below.'],
@@ -419,6 +419,175 @@ PROVIDERS = [
 ]
 
 
+# What each provider offers by itself. Shown first on its guide, because someone searching
+# "<provider> catch-all" wants the provider's own way; catchall.mx follows as the other option.
+# has=False: the provider has no catch-all, and `none` explains what it has instead.
+NATIVE = {
+    'cloudflare': dict(
+        has=True, product='Email Routing', cost='Free on every plan',
+        dns='Must be at Cloudflare', multi='One inbox (more needs a Worker)', routes='Yes, up to 200 rules',
+        intro='Cloudflare has a free catch-all built in, as part of <b>Email Routing</b>. It forwards to one inbox you verify, and works only for domains whose DNS is at Cloudflare.',
+        steps=[
+            ('Open Email Routing.', 'In the Cloudflare dashboard go to <b>Compute</b> → <b>Email Service</b> → <b>Email Routing</b>. Older screens and many tutorials show it under the domain\'s <b>Email</b> menu instead.'),
+            ('Onboard the domain (first time only).', 'Click <b>Onboard Domain</b>, choose the domain, review the records Cloudflare adds (MX, SPF and DKIM) and click <b>Done</b>. If the domain still has MX records from another mail service, Cloudflare stops here until you delete them.'),
+            ('Add and verify your inbox.', 'Under <b>Destination addresses</b>, add the address you read mail at. Cloudflare emails it a link: click <b>Verify email address</b>. Rules cannot point at an address that is not verified.'),
+            ('Turn on the catch-all.', 'Open <b>Routing Rules</b>, switch <b>Catch-all rule</b> to <b>Active</b>, set <b>Action</b> to <b>Send to an email</b>, choose your inbox and click <b>Save</b>.'),
+            ('Test it.', 'From a different account, send to an address you never created, such as <code>test-123@yourdomain.com</code>.'),
+        ],
+        notes=[
+            'The catch-all goes to <b>one</b> address. Sending to several inboxes needs a Cloudflare Worker.',
+            'Addresses with their own rule take priority over the catch-all. A domain can have up to 200 rules.',
+            'It only receives. Cloudflare says Email Routing does not support sending or replying from your domain.',
+            'Cloudflare rejects incoming mail that fails the sender\'s DMARC policy, or fails both SPF and DKIM.',
+            'While Email Routing is on, its MX and SPF records are locked so they are not changed by accident.',
+        ],
+        sources=[('Cloudflare: Email Routing addresses and catch-all', 'https://developers.cloudflare.com/email-routing/setup/email-routing-addresses/'),
+                 ('Cloudflare: Email Routing limits', 'https://developers.cloudflare.com/email-routing/limits/')],
+        pick='Your DNS is already at Cloudflare and everything should go to one inbox. It is free and built in, and there is no reason to look further.',
+        pick_us='You want different addresses to go to different inboxes, a list of blocked addresses, or mail signed with your own domain\'s DKIM, all set with DNS records. Or you would rather not move the domain\'s DNS to Cloudflare.',
+        checked='December 2026'),
+    'namecheap': dict(
+        has=True, product='Email Forwarding', cost='Free',
+        dns='Must use Namecheap DNS', multi='One inbox for the catch-all', routes='Yes, up to 100 forwarders',
+        intro='Namecheap\'s free <b>Email Forwarding</b> includes a catch-all. It sends everything to one inbox. (Namecheap\'s paid Private Email has a separate <b>Catch-all Mailbox</b> setting.)',
+        steps=[
+            ('Switch the domain to Email Forwarding.', 'Open <b>Domain List</b>, click <b>Manage</b> next to the domain and go to <b>Advanced DNS</b>. Under <b>Mail Settings</b> choose <b>Email Forwarding</b> and click <b>Save all changes</b>. Namecheap sets the MX records itself.'),
+            ('Add the catch-all.', 'Back on the <b>Domain</b> tab, scroll to <b>Redirect Email</b> and click <b>Add catch all</b>.'),
+            ('Enter your inbox.', 'Type the address in <b>Forward to</b> and click the check mark to save.'),
+            ('Wait, then test.', 'New forwarders can take about an hour to work. Test from an account other than the destination: Namecheap notes that mail sent from the destination address itself will most likely not arrive.'),
+        ],
+        notes=[
+            'The catch-all forwards to <b>one</b> address only. Single addresses can go to several.',
+            'The domain must use Namecheap BasicDNS, PremiumDNS or FreeDNS.',
+            'Keep the SPF record Namecheap adds for forwarding.',
+            'Email Forwarding cannot run alongside Private Email or another mail service on the same domain.',
+            'It only receives; sending as your domain needs Private Email.',
+        ],
+        sources=[('Namecheap: set up a catch-all (wildcard) address', 'https://namecheap.com/support/knowledgebase/article.aspx/310/2214/how-to-set-up-a-catchall-wildcard-email-address'),
+                 ('Namecheap: set up free email forwarding', 'https://www.namecheap.com/support/knowledgebase/article.aspx/308/2214/how-to-set-up-free-email-forwarding')],
+        pick='The domain uses Namecheap DNS and one inbox is enough. It is free and two clicks.',
+        pick_us='You want rules by address (this one to work, that one blocked), mail signed with your own domain\'s DKIM, or the domain\'s DNS is not at Namecheap.',
+        checked='December 2026'),
+    'porkbun': dict(
+        has=False, product='Email Forwarding', cost='Free, 20 addresses',
+        none='Porkbun has <b>no catch-all</b>. Its own help says wildcard or catch-all forwarding addresses are not supported: every address has to be created one by one, and a domain gets 20 free forwards.',
+        closest=[
+            ('Open email forwarding.', 'Go to <b>Account</b> → <b>Domain Management</b> and click the envelope icon in the <b>Email</b> column for the domain.'),
+            ('Create one address.', 'Under <b>Porkbun Email Forwarding</b> → <b>Create a New Forwarding Address</b>, enter the part before the @ and the inbox to send to, then <b>Create Email Forward</b>.'),
+            ('Repeat for every address you know of.', 'Mail to any address you did not create bounces.'),
+        ],
+        sources=[('Porkbun: how to set up email forwarding', 'https://kb.porkbun.com/article/10-how-to-set-up-email-forwarding')],
+        pick_us='You want every address at the domain to arrive, including ones you never thought of. The steps below work with the domain\'s DNS staying at Porkbun.',
+        checked='December 2026'),
+    'squarespace': dict(
+        has=True, product='Email Forwarding', cost='Free with a Squarespace domain',
+        dns='Squarespace-managed domain', multi='One inbox per rule', routes='Yes, up to 100 aliases',
+        intro='Squarespace Domains includes free <b>Email Forwarding</b>, and a forwarding rule from <code>*</code> catches every address at the domain.',
+        steps=[
+            ('Open the domain\'s email settings.', 'In the domains dashboard, click the domain, then <b>Email</b>, and scroll to <b>Email Forwarding</b>.'),
+            ('Add a rule.', 'Click <b>Add rule</b>. Squarespace asks for your password or two-factor code; then click <b>Continue</b>.'),
+            ('Forward from *.', 'In <b>Forward from</b> type a single asterisk, <code>*</code>. Squarespace: this forwards mail sent to any alias at the domain to the same address.'),
+            ('Choose your inbox and save.', 'Enter the address in <b>Forward to</b> and click <b>Save</b>.'),
+            ('Verify.', 'Click the link Squarespace emails to that inbox. Until then the rule shows <b>Verification pending</b>, and forwarding can take 24 to 48 hours to start.'),
+        ],
+        notes=[
+            'Each rule forwards to one address. A rule for a specific alias wins over the <code>*</code> rule.',
+            'Squarespace does not forward to some providers: aol.com, yahoo.com, icloud.com, me.com, mac.com and centurylink.net.',
+            'Delete any existing DMARC record first, or setup fails. Squarespace adds its own MX, TXT and DMARC records.',
+            'It cannot be used while the domain has another email service, such as Google Workspace.',
+            'It only receives; there is no sending as the alias.',
+        ],
+        sources=[('Squarespace: email forwarding with a Squarespace domain', 'https://support.squarespace.com/hc/en-us/articles/19000909092237-Email-forwarding-with-a-Squarespace-domain')],
+        pick='The domain is managed at Squarespace and your inbox is not at iCloud, Yahoo or AOL.',
+        pick_us='Your inbox is at iCloud, Yahoo or AOL, you want different addresses to go to different inboxes, or you want mail signed with your own domain\'s DKIM.',
+        checked='December 2026'),
+    'hostinger': dict(
+        has=True, product='Hostinger Email', cost='Needs a paid Hostinger Email mailbox',
+        dns='Mail must be with Hostinger', multi='One Hostinger mailbox', routes='Forwarders, 5 to 50 by plan',
+        intro='Hostinger has a catch-all in <b>Hostinger Email</b>, its paid mailbox service. Stray mail goes into one of your Hostinger mailboxes, not straight to an outside inbox.',
+        steps=[
+            ('Open the mailboxes.', 'In hPanel, go to <b>Emails</b> and click <b>Mailboxes</b> next to the domain.'),
+            ('Create the catch-all.', 'In the left menu choose <b>Catch-all email</b>, then <b>Create catch-all email</b>.'),
+            ('Pick the mailbox.', 'Choose the existing Hostinger mailbox that should receive stray mail, and click <b>Create</b>.'),
+            ('Verify.', 'Click the verification link Hostinger sends to that mailbox.'),
+        ],
+        notes=[
+            'The catch-all delivers into a Hostinger mailbox. To read it in Gmail or Outlook you also need a forwarder from that mailbox, and forwarders are limited by plan.',
+            'Hostinger warns that forwarded mail from senders with a strict DMARC policy (banks, PayPal) can fail.',
+            'One catch-all per domain. Expect a lot of spam: every guessed address arrives.',
+        ],
+        sources=[('Hostinger: how to set up a catch-all for Hostinger Email', 'https://www.hostinger.com/support/1583450-how-to-set-up-a-catch-all-for-hostinger-email/'),
+                 ('Hostinger: email limits', 'https://www.hostinger.com/support/4625828-parameters-and-limits-of-hostinger-email/')],
+        pick='You already have a Hostinger Email mailbox and read mail there.',
+        pick_us='You have no Hostinger Email plan, or you want the mail in the inbox you already use without paying for a mailbox in between.',
+        checked='December 2026'),
+    'godaddy': dict(
+        has=True, product='Professional Email', cost='Needs a paid Professional Email mailbox',
+        dns='Mail must be with GoDaddy', multi='One mailbox', routes='Forwarding limited by plan',
+        intro='GoDaddy\'s catch-all is part of <b>Professional Email</b> (powered by Titan), its paid mailbox service: one mailbox can be made the catch-all for the domain. <b>Microsoft 365 from GoDaddy has no catch-all</b>, and GoDaddy\'s free forwarding was retired with Workspace Email.',
+        steps=[
+            ('Open the Email &amp; Office Dashboard.', 'Sign in to GoDaddy and open the <b>Email &amp; Office Dashboard</b>.'),
+            ('Choose the mailbox.', 'Select <b>Manage</b> next to the user who should receive stray mail.'),
+            ('Make it the catch-all.', 'Under <b>Account information</b>, select <b>Edit</b> and turn on <b>Set up this account as the catch-all for this domain</b>. If another mailbox was the catch-all, confirm the change.'),
+            ('Save.', 'Select <b>Save</b>, then test from an outside account.'),
+        ],
+        notes=[
+            'GoDaddy still lists "creating a catch-all account" as supported for Professional Email, but its step-by-step article was taken down in late 2026; the steps above are from its last published version. Ask GoDaddy support if the screen differs.',
+            'Forwarding the catch-all to an outside inbox depends on the plan: one forwarder on Pro Light, up to seven on Ultra.',
+            'On Microsoft 365 from GoDaddy, the closest thing is a shared mailbox and a mail rule; see the <a href="/guides/catch-all-email-microsoft-365/">Microsoft 365 guide</a>.',
+        ],
+        sources=[('GoDaddy: statement of support, Professional Email', 'https://www.godaddy.com/help/statement-of-support-professional-email-powered-by-titan-40096'),
+                 ('GoDaddy: catch-all account (archived copy)', 'https://web.archive.org/web/20260720041948/https://www.godaddy.com/help/create-a-catch-all-account-40688')],
+        pick='You already pay for a Professional Email mailbox and read mail there.',
+        pick_us='The domain has no GoDaddy mailbox, or you want the mail in the inbox you already use.',
+        checked='December 2026'),
+    'ionos': dict(
+        has=True, product='Mail Basic or Mail Business', cost='Uses one mailbox in your IONOS mail plan',
+        dns='Mail must be with IONOS', multi='One mailbox, can forward on', routes='Each address is its own mailbox',
+        intro='IONOS does a catch-all with an ordinary mailbox whose name is an asterisk: <code>*@yourdomain.com</code>. It works on <b>Mail Basic</b> and <b>Mail Business</b>, and takes up one of the plan\'s mailboxes.',
+        steps=[
+            ('Open your email addresses.', 'Log in, click <b>Menu</b>, then <b>Email</b>. If you have several contracts, choose the one with the domain.'),
+            ('Create a mailbox.', 'Click <b>Create another mailbox</b> and choose the mail product, for example Mail Basic.'),
+            ('Name it *.', 'In the address field type a single <code>*</code>, choose the domain and set a password.'),
+            ('Forward it if you want.', 'To read the mail in another inbox, click <b>Add Forwarding Target</b> and enter that address. Otherwise read it in IONOS Webmail.'),
+            ('Save.', 'Agree and save. It can take a few minutes before mail arrives.'),
+        ],
+        notes=[
+            'The catch-all is a full mailbox, so the plan needs a free mailbox slot. Without one, IONOS offers to sell you another.',
+            'It does not work if the domain\'s mail goes to an outside server such as Microsoft 365.',
+            'To pause it, rename the address; it then works as a normal address. Deleting it deletes the mailbox and its mail.',
+        ],
+        sources=[('IONOS: creating, using and deactivating a catch-all address', 'https://www.ionos.com/help/email/general-topics/creating-using-and-deactivating-a-catch-all-email-address/'),
+                 ('IONOS: creating an IONOS email address', 'https://www.ionos.com/help/email/setting-up-mail-basic/creating-an-ionos-email-address/')],
+        pick='You already pay for an IONOS mail plan with a spare mailbox.',
+        pick_us='The domain has no IONOS mail plan, or you would rather not spend a mailbox on it. Mail goes straight to the inbox you already use.',
+        checked='December 2026'),
+    'ovh': dict(
+        has=False, product='Redirections (MX Plan or Redirect)', cost='Free with a domain',
+        none='OVHcloud\'s current email guides <b>do not offer a catch-all</b>. Users on OVHcloud\'s community forum report that the old MX Plan catch-all was switched off long ago, and that an alias with an empty name is refused. What OVHcloud has is a redirection for each address.',
+        closest=[
+            ('Open the redirections.', 'In the OVHcloud Manager go to <b>Web Cloud</b> → <b>Emails</b> → <b>MX Plan</b>, choose the service and the domain, and open the <b>Redirections</b> tab. A domain without an email plan gets the free <b>Redirect</b> offer, with the same steps.'),
+            ('Create one redirection.', 'Click <b>Create a redirection</b>, fill in <b>From address</b> and <b>To address</b>, and click <b>Create</b>.'),
+            ('Repeat for every address you know of.', 'Mail to any other address is not delivered.'),
+        ],
+        sources=[('OVHcloud: using email aliases and redirections', 'https://docs.ovhcloud.com/en/guides/web-cloud/email-and-collaborative-solutions/common-email-features/feature-redirections.md')],
+        pick_us='You want every address at the domain to arrive, not only the ones you set up. The steps below keep the domain\'s DNS at OVHcloud.',
+        checked='December 2026'),
+    'route53': dict(
+        has=False, product='Amazon SES email receiving', cost='Pay per message, plus code you maintain',
+        none='Route 53 only hosts DNS; it does not handle mail. The AWS way is <b>Amazon SES email receiving</b>: a receipt rule can match every address at a domain, but SES has no "forward" action. You store each message in S3 and write a Lambda function that sends it on through SES, with the IAM permissions, sending limits and DMARC handling that come with it. Amazon WorkMail is closing (no new customers since April 2026), so it is not an option.',
+        closest=[
+            ('Receive with SES.', 'Verify the domain in SES, in one of the regions that support email receiving, and point the MX record at <code>inbound-smtp.&lt;region&gt;.amazonaws.com</code>.'),
+            ('Match every address.', 'Under <b>Email Receiving</b> → <b>Receipt rule sets</b>, create a rule whose recipient condition is the domain itself, such as <code>example.com</code>, which matches every address there.'),
+            ('Store and forward.', 'Add a <b>Deliver to S3 bucket</b> action, then a Lambda function you write that reads the message and re-sends it through SES. New SES accounts can send only 200 messages a day until AWS grants production access.'),
+        ],
+        sources=[('AWS: receipt rules in the SES console', 'https://docs.aws.amazon.com/ses/latest/dg/receiving-email-receipt-rules-console-walkthrough.html'),
+                 ('AWS: WorkMail end of support', 'https://docs.aws.amazon.com/workmail/latest/adminguide/workmail-end-of-support.html')],
+        pick_us='You want a catch-all without writing and running code. Two records in the hosted zone and it works.',
+        checked='December 2026'),
+}
+
+
 def fields(rows):
     out = '<div class="fields">'
     for label, value, copy, *rest in rows:
@@ -427,6 +596,47 @@ def fields(rows):
         btn = f'<button class="copy" data-copy="{esc(value)}">Copy</button>' if copy else ''
         out += f'<div><span>{esc(label)}</span><code{attr}>{shown}</code>{btn}</div>'
     return out + '</div>'
+
+
+def plain_steps(items):
+    return '<ol class="steps">' + ''.join(f'<li><b>{t}</b><p>{d}</p></li>' for t, d in items) + '</ol>'
+
+
+def lc(s):
+    return s[0].lower() + s[1:]
+
+
+def native_sections(p, n):
+    """The provider's own way (or the lack of one), shown before the catchall.mx steps."""
+    short = p.get('short', p['name'])
+    cite = ('<p class="soft">Checked against ' + ', '.join(f'<a href="{u}">{esc(t)}</a>' for t, u in n['sources'])
+            + f' in {n["checked"]}. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>')
+    if n['has']:
+        table = f'''
+                <p>{n["intro"]}</p>
+                <table>
+                    <tr><td></td><td><b>{esc(short)} {esc(n["product"])}</b></td><td><b>catchall.mx</b></td></tr>
+                    <tr><td>Cost</td><td>{esc(n["cost"])}</td><td>Free</td></tr>
+                    <tr><td>DNS</td><td>{esc(n["dns"])}</td><td>Any DNS provider, including {esc(short)}</td></tr>
+                    <tr><td>Inboxes</td><td>{esc(n["multi"])}</td><td>Any, chosen per address</td></tr>
+                    <tr><td>Rules by address</td><td>{esc(n["routes"])}</td><td>Yes, with extra TXT records</td></tr>
+                </table>
+                <p><b>Use {esc(short)}'s own</b> if {lc(n["pick"])}</p>
+                <p><b>Use catchall.mx</b> if {lc(n["pick_us"])}</p>'''
+        out = sec('Two ways to do it', table, 'Both are below.')
+        notes = '<ul>' + ''.join(f'<li>{x}</li>' for x in n['notes']) + '</ul>'
+        out += sec(f"Option 1: {esc(short)}'s own catch-all",
+                   plain_steps(n['steps']) + '\n                <h3>Good to know</h3>' + notes + '\n                ' + cite,
+                   esc(n['product']) + '.')
+    else:
+        body = f'''
+                <p>{n["none"]}</p>
+                <h3>The closest thing at {esc(short)}</h3>
+                {plain_steps(n["closest"])}
+                {cite}
+                <div class="tip"><b>When catchall.mx is the better fit.</b> {n["pick_us"]}</div>'''
+        out = sec(f'Does {esc(short)} have a catch-all?', body, 'Short answer: no.')
+    return out
 
 
 def build_guides():
@@ -440,11 +650,22 @@ def build_guides():
         mx_rows = [('Type', 'MX', False), (p['host'], p['apex'], False)] + p['mx']
         txt_rows = [('Type', 'TXT', False), (p['host'], p['apex'], False), ('Value', txt_value, True, txt_tpl)]
 
-        body = head(crumb, f'Catch-all email for a domain on {esc(name)}',
-                    f'Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at {esc(short)}{esc(also)} '
+        n = NATIVE.get(p['slug'])
+        if n and n['has']:
+            lede = (f'{esc(short)}{esc(also)} has a catch-all of its own, in {esc(n["product"])}. This page shows how to turn it on, '
+                    f'and a second way that works with any DNS provider: catchall.mx, free, two DNS records, no account.')
+        elif n:
+            lede = (f'{esc(short)}{esc(also)} has no catch-all of its own. This page shows what it offers instead, and how to get a real catch-all '
+                    f'for free with two DNS records at {esc(short)}, in about two minutes.')
+        else:
+            lede = (f'Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at {esc(short)}{esc(also)} '
                     f'and about two minutes. Free, and there is no account to create.')
+        body = head(crumb, f'Catch-all email for a domain on {esc(name)}', lede)
+        if n:
+            body += native_sections(p, n)
+        opt = ('Option 2: catchall.mx' if n['has'] else 'Catch-all with catchall.mx') if n else 'Before you start'
 
-        body += sec('Before you start', f'''
+        body += sec(opt, f'''
                 <ul>
                     <li><b>The domain's DNS is at {esc(short)}.</b> Its nameservers {p["ns"]}. If you are not sure, the <a href="/setup/">record builder</a> looks it up and detects the provider for you.</li>
                     <li><b>You know where the mail should go.</b> Any inbox you already read: Gmail, Outlook, iCloud, a work address.</li>
@@ -452,7 +673,7 @@ def build_guides():
                 </ul>
                 <div class="tip"><b>Type your inbox address here</b> and the records below are filled in for you. It stays in your browser.
                     <div class="field-row"><input type="email" id="fwd" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" aria-label="Your inbox address"></div>
-                </div>''')
+                </div>''', 'Before you start.' if n else '')
 
         open_steps = ' '.join(p['open'][:-1])
         mx_intro = p.get('mx_intro', f'This tells the world that catchall.mx receives the domain\'s mail. {p["host"]} is {apex_words}, which means the domain itself.')
@@ -473,7 +694,7 @@ def build_guides():
                         <p>Enter the domain below. When both records are right, a button appears that emails a confirmation link to your inbox. Click the link and forwarding starts. The confirmation exists so nobody can point a domain at your address and flood you.</p>
                         <div class="field-row"><input type="text" id="check-domain" placeholder="yourdomain.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Your domain"><button class="btn" id="check-go">Check</button></div></li>
                 </ol>'''
-        body += sec('The steps', steps, f'What to click and type at {esc(short)}.')
+        body += sec('The catchall.mx steps' if n else 'The steps', steps, f'What to click and type at {esc(short)}.')
 
         body += sec(f'Things to know at {esc(short)}', '<ul>' + ''.join(f'<li>{n}</li>' for n in p['notes']) + '</ul>'
                     + f'\n                <p class="soft">Menu names were checked against {esc(short)}\'s own help pages in November 2026. If a screen looks different, the <a href="/setup/">record builder</a> reads your domain\'s current records and tells you exactly what to add, change or delete.</p>')
@@ -499,17 +720,28 @@ def build_guides():
         others = [(q['name'], f'Catch-all email forwarding for a domain on {q.get("short", q["name"])}.', f'/guides/{q["slug"]}/')
                   for q in PROVIDERS if q['slug'] != p['slug']]
         body += sec('Other providers', links(others))
-        page(f'guides/{p["slug"]}', f'{short} Catch-All Email: Forward Every Address for Free',
-             f'Set up a catch-all for a domain on {name}: every address forwarded to Gmail, Outlook or any inbox. '
-             f'Two DNS records, the exact fields to fill in at {short}. Free, no account.',
+        if n and n['has']:
+            title = f'{short} Catch-All Email: How to Set It Up (2 Ways)'
+            desc = (f'How to turn on a catch-all at {short} with {n["product"]}, step by step, what it can and cannot do, '
+                    f'and a free alternative that forwards every address with two DNS records.')
+        elif n:
+            title = f'{short} Catch-All Email: No Built-In Option, and a Free Fix'
+            desc = (f'{short} has no catch-all setting. What it offers instead, and how to forward every address at a domain on {short} '
+                    f'to Gmail, Outlook or any inbox for free with two DNS records.')
+        else:
+            title = f'{short} Catch-All Email: Forward Every Address for Free'
+            desc = (f'Set up a catch-all for a domain on {name}: every address forwarded to Gmail, Outlook or any inbox. '
+                    f'Two DNS records, the exact fields to fill in at {short}. Free, no account.')
+        page(f'guides/{p["slug"]}', title, desc,
              body, 'guides',
              ld=[crumbs_ld([('catchall.mx', '/'), ('Setup guides', '/guides/'), (short, f'/guides/{p["slug"]}/')])])
 
     # ---- index
     body = head(crumb[:1], 'Catch-all email setup guides by DNS provider',
-                'The same two records everywhere, but every provider names its menus and fields differently. Pick yours for the exact clicks.')
+                'Each guide shows the provider\'s own catch-all, if it has one, and how to set up catchall.mx there instead: same two records everywhere, different menus.')
     body += sec('Providers', links([(p['name'] + (f' ({p["also"]})' if p.get('also') else ''),
-                                     f'MX: {p["host"]} {"@" if p["apex"] else "empty"}, {p["mx"][0][0] if p["mx"][0][0] != "Priority" else p["mx"][1][0]} mail.catchall.mx.',
+                                     (f'Built in: {NATIVE[p["slug"]]["product"]}. Or catchall.mx with two DNS records.' if NATIVE.get(p['slug'], {}).get('has')
+                                      else 'No built-in catch-all. catchall.mx works with two DNS records.'),
                                      f'/guides/{p["slug"]}/') for p in PROVIDERS]))
     svc = load_articles('guides')
     if svc:

@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hostinger Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on Hostinger: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Hostinger. Free, no account.">
+    <title>Hostinger Catch-All Email: How to Set It Up (2 Ways)</title>
+    <meta name="description" content="How to turn on a catch-all at Hostinger with Hostinger Email, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/hostinger/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/hostinger/">
-    <meta property="og:title" content="Hostinger Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on Hostinger: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Hostinger. Free, no account.">
+    <meta property="og:title" content="Hostinger Catch-All Email: How to Set It Up (2 Ways)">
+    <meta property="og:description" content="How to turn on a catch-all at Hostinger with Hostinger Email, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,32 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on Hostinger</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at Hostinger and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">Hostinger has a catch-all of its own, in Hostinger Email. This page shows how to turn it on, and a second way that works with any DNS provider: catchall.mx, free, two DNS records, no account.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Two ways to do it<small>Both are below.</small></h2>
+            <div class="body">
+
+                <p>Hostinger has a catch-all in <b>Hostinger Email</b>, its paid mailbox service. Stray mail goes into one of your Hostinger mailboxes, not straight to an outside inbox.</p>
+                <table>
+                    <tr><td></td><td><b>Hostinger Hostinger Email</b></td><td><b>catchall.mx</b></td></tr>
+                    <tr><td>Cost</td><td>Needs a paid Hostinger Email mailbox</td><td>Free</td></tr>
+                    <tr><td>DNS</td><td>Mail must be with Hostinger</td><td>Any DNS provider, including Hostinger</td></tr>
+                    <tr><td>Inboxes</td><td>One Hostinger mailbox</td><td>Any, chosen per address</td></tr>
+                    <tr><td>Rules by address</td><td>Forwarders, 5 to 50 by plan</td><td>Yes, with extra TXT records</td></tr>
+                </table>
+                <p><b>Use Hostinger's own</b> if you already have a Hostinger Email mailbox and read mail there.</p>
+                <p><b>Use catchall.mx</b> if you have no Hostinger Email plan, or you want the mail in the inbox you already use without paying for a mailbox in between.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 1: Hostinger's own catch-all<small>Hostinger Email.</small></h2>
+            <div class="body">
+<ol class="steps"><li><b>Open the mailboxes.</b><p>In hPanel, go to <b>Emails</b> and click <b>Mailboxes</b> next to the domain.</p></li><li><b>Create the catch-all.</b><p>In the left menu choose <b>Catch-all email</b>, then <b>Create catch-all email</b>.</p></li><li><b>Pick the mailbox.</b><p>Choose the existing Hostinger mailbox that should receive stray mail, and click <b>Create</b>.</p></li><li><b>Verify.</b><p>Click the verification link Hostinger sends to that mailbox.</p></li></ol>
+                <h3>Good to know</h3><ul><li>The catch-all delivers into a Hostinger mailbox. To read it in Gmail or Outlook you also need a forwarder from that mailbox, and forwarders are limited by plan.</li><li>Hostinger warns that forwarded mail from senders with a strict DMARC policy (banks, PayPal) can fail.</li><li>One catch-all per domain. Expect a lot of spam: every guessed address arrives.</li></ul>
+                <p class="soft">Checked against <a href="https://www.hostinger.com/support/1583450-how-to-set-up-a-catch-all-for-hostinger-email/">Hostinger: how to set up a catch-all for Hostinger Email</a>, <a href="https://www.hostinger.com/support/4625828-parameters-and-limits-of-hostinger-email/">Hostinger: email limits</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 2: catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +68,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at Hostinger.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at Hostinger.</small></h2>
             <div class="body">
 
                 <ol class="steps">

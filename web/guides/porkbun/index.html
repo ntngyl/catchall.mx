@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Porkbun Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on Porkbun: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Porkbun. Free, no account.">
+    <title>Porkbun Catch-All Email: No Built-In Option, and a Free Fix</title>
+    <meta name="description" content="Porkbun has no catch-all setting. What it offers instead, and how to forward every address at a domain on Porkbun to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/porkbun/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/porkbun/">
-    <meta property="og:title" content="Porkbun Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on Porkbun: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Porkbun. Free, no account.">
+    <meta property="og:title" content="Porkbun Catch-All Email: No Built-In Option, and a Free Fix">
+    <meta property="og:description" content="Porkbun has no catch-all setting. What it offers instead, and how to forward every address at a domain on Porkbun to Gmail, Outlook or any inbox for free with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,20 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on Porkbun</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at Porkbun and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">Porkbun has no catch-all of its own. This page shows what it offers instead, and how to get a real catch-all for free with two DNS records at Porkbun, in about two minutes.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Does Porkbun have a catch-all?<small>Short answer: no.</small></h2>
+            <div class="body">
+
+                <p>Porkbun has <b>no catch-all</b>. Its own help says wildcard or catch-all forwarding addresses are not supported: every address has to be created one by one, and a domain gets 20 free forwards.</p>
+                <h3>The closest thing at Porkbun</h3>
+                <ol class="steps"><li><b>Open email forwarding.</b><p>Go to <b>Account</b> → <b>Domain Management</b> and click the envelope icon in the <b>Email</b> column for the domain.</p></li><li><b>Create one address.</b><p>Under <b>Porkbun Email Forwarding</b> → <b>Create a New Forwarding Address</b>, enter the part before the @ and the inbox to send to, then <b>Create Email Forward</b>.</p></li><li><b>Repeat for every address you know of.</b><p>Mail to any address you did not create bounces.</p></li></ol>
+                <p class="soft">Checked against <a href="https://kb.porkbun.com/article/10-how-to-set-up-email-forwarding">Porkbun: how to set up email forwarding</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+                <div class="tip"><b>When catchall.mx is the better fit.</b> You want every address at the domain to arrive, including ones you never thought of. The steps below work with the domain's DNS staying at Porkbun.</div>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Catch-all with catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +56,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at Porkbun.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at Porkbun.</small></h2>
             <div class="body">
 
                 <ol class="steps">

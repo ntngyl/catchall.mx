@@ -3,14 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Namecheap Catch-All Email: Forward Every Address for Free</title>
-    <meta name="description" content="Set up a catch-all for a domain on Namecheap: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Namecheap. Free, no account.">
+    <title>Namecheap Catch-All Email: How to Set It Up (2 Ways)</title>
+    <meta name="description" content="How to turn on a catch-all at Namecheap with Email Forwarding, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://catchall.mx/guides/namecheap/">
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://catchall.mx/guides/namecheap/">
-    <meta property="og:title" content="Namecheap Catch-All Email: Forward Every Address for Free">
-    <meta property="og:description" content="Set up a catch-all for a domain on Namecheap: every address forwarded to Gmail, Outlook or any inbox. Two DNS records, the exact fields to fill in at Namecheap. Free, no account.">
+    <meta property="og:title" content="Namecheap Catch-All Email: How to Set It Up (2 Ways)">
+    <meta property="og:description" content="How to turn on a catch-all at Namecheap with Email Forwarding, step by step, what it can and cannot do, and a free alternative that forwards every address with two DNS records.">
     <meta property="og:image" content="https://catchall.mx/og-image.png">
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
@@ -30,10 +30,32 @@
         <section class="head"><div class="wrap">
             <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/guides/">Setup guides</a></p>
             <h1>Catch-all email for a domain on Namecheap</h1>
-            <p class="lede">Send every address at your domain, including ones you never set up, to the inbox you already use. It takes two DNS records at Namecheap and about two minutes. Free, and there is no account to create.</p>
+            <p class="lede">Namecheap has a catch-all of its own, in Email Forwarding. This page shows how to turn it on, and a second way that works with any DNS provider: catchall.mx, free, two DNS records, no account.</p>
 
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>Before you start</h2>
+            <h2>Two ways to do it<small>Both are below.</small></h2>
+            <div class="body">
+
+                <p>Namecheap's free <b>Email Forwarding</b> includes a catch-all. It sends everything to one inbox. (Namecheap's paid Private Email has a separate <b>Catch-all Mailbox</b> setting.)</p>
+                <table>
+                    <tr><td></td><td><b>Namecheap Email Forwarding</b></td><td><b>catchall.mx</b></td></tr>
+                    <tr><td>Cost</td><td>Free</td><td>Free</td></tr>
+                    <tr><td>DNS</td><td>Must use Namecheap DNS</td><td>Any DNS provider, including Namecheap</td></tr>
+                    <tr><td>Inboxes</td><td>One inbox for the catch-all</td><td>Any, chosen per address</td></tr>
+                    <tr><td>Rules by address</td><td>Yes, up to 100 forwarders</td><td>Yes, with extra TXT records</td></tr>
+                </table>
+                <p><b>Use Namecheap's own</b> if the domain uses Namecheap DNS and one inbox is enough. It is free and two clicks.</p>
+                <p><b>Use catchall.mx</b> if you want rules by address (this one to work, that one blocked), mail signed with your own domain's DKIM, or the domain's DNS is not at Namecheap.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 1: Namecheap's own catch-all<small>Email Forwarding.</small></h2>
+            <div class="body">
+<ol class="steps"><li><b>Switch the domain to Email Forwarding.</b><p>Open <b>Domain List</b>, click <b>Manage</b> next to the domain and go to <b>Advanced DNS</b>. Under <b>Mail Settings</b> choose <b>Email Forwarding</b> and click <b>Save all changes</b>. Namecheap sets the MX records itself.</p></li><li><b>Add the catch-all.</b><p>Back on the <b>Domain</b> tab, scroll to <b>Redirect Email</b> and click <b>Add catch all</b>.</p></li><li><b>Enter your inbox.</b><p>Type the address in <b>Forward to</b> and click the check mark to save.</p></li><li><b>Wait, then test.</b><p>New forwarders can take about an hour to work. Test from an account other than the destination: Namecheap notes that mail sent from the destination address itself will most likely not arrive.</p></li></ol>
+                <h3>Good to know</h3><ul><li>The catch-all forwards to <b>one</b> address only. Single addresses can go to several.</li><li>The domain must use Namecheap BasicDNS, PremiumDNS or FreeDNS.</li><li>Keep the SPF record Namecheap adds for forwarding.</li><li>Email Forwarding cannot run alongside Private Email or another mail service on the same domain.</li><li>It only receives; sending as your domain needs Private Email.</li></ul>
+                <p class="soft">Checked against <a href="https://namecheap.com/support/knowledgebase/article.aspx/310/2214/how-to-set-up-a-catchall-wildcard-email-address">Namecheap: set up a catch-all (wildcard) address</a>, <a href="https://www.namecheap.com/support/knowledgebase/article.aspx/308/2214/how-to-set-up-free-email-forwarding">Namecheap: set up free email forwarding</a> in December 2026. Menus get renamed now and then; if a label differs, the order of the steps stays the same.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Option 2: catchall.mx<small>Before you start.</small></h2>
             <div class="body">
 
                 <ul>
@@ -46,7 +68,7 @@
                 </div>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
-            <h2>The steps<small>What to click and type at Namecheap.</small></h2>
+            <h2>The catchall.mx steps<small>What to click and type at Namecheap.</small></h2>
             <div class="body">
 
                 <ol class="steps">
