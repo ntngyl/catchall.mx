@@ -86,6 +86,21 @@ def _sym(symbols, *names):
     return None, None
 
 
+def unsrs(sender):
+    """Undo the SRS rewrite Postfix applies on arrival, giving the sender's real
+    envelope address. SRS0=hash=tt=domain=local@ours -> local@domain;
+    SRS1=hash=forwarder==SRS0... (a second hop) is unwrapped the same way."""
+    s = sender or ''
+    local, _, _ = s.rpartition('@')
+    m = re.match(r'(?i)^SRS1[=+-][^=]+=[^=]+==(.*)$', local)
+    if m:
+        local = 'SRS0=' + m.group(1)
+    m = re.match(r'(?i)^SRS0[=+-][^=]+=[^=]+=([^=]+)=(.+)$', local)
+    if m:
+        return f"{m.group(2)}@{m.group(1)}"
+    return s
+
+
 def _spf(symbols, sender):
     m = {'R_SPF_ALLOW': 'pass', 'R_SPF_FAIL': 'fail', 'R_SPF_SOFTFAIL': 'softfail', 'R_SPF_NEUTRAL': 'neutral',
          'R_SPF_NA': 'none', 'R_SPF_DNSFAIL': 'temperror', 'R_SPF_PERMFAIL': 'permerror'}
@@ -190,6 +205,7 @@ def strip_our_headers(raw):
 
 
 def analyze(raw, sender, ip, helo, rcpt):
+    sender = unsrs(sender)
     raw = strip_our_headers(raw)
     msg = message_from_bytes(raw)
     from_domain = parseaddr(msg.get('From', ''))[1].rpartition('@')[2].lower()
