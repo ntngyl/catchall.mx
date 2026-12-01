@@ -1,0 +1,60 @@
+title: SPF PermError: Too Many DNS Lookups and How to Fix It
+h1: SPF PermError: "too many DNS lookups" and how to fix it
+description: SPF allows 10 DNS lookups. Go past that and the record stops working for every message. How the limit is counted, how to find what is using it up, and five ways to get back under it.
+published: 2026-12-01
+---
+<p>You add one more email service to your domain, paste its <code>include:</code> into the SPF record, and some time later a DMARC report or a bounce says <b>SPF PermError</b>, or a checker says <b>too many DNS lookups</b>. Nothing in the record looks wrong. Every service in it is one you really use.</p>
+<p>The record is too expensive to evaluate, not wrong. Here is what that means and how to fix it without breaking mail from the services you rely on.</p>
+
+<h2>The rule: 10 lookups, then failure</h2>
+<p>SPF is defined in <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4">RFC 7208</a>. To stop one SPF check from turning into an avalanche of DNS queries, the standard caps it: while a receiver evaluates your record, the terms that need a DNS lookup may be used <b>at most 10 times</b>, counting everything nested inside your includes. On the 11th, evaluation stops with <b>PermError</b>, a permanent error.</p>
+<p>A PermError is not a soft warning. The receiver gets no SPF answer for your domain at all, so SPF cannot pass for <em>any</em> message, including mail from the servers you listed correctly. Under DMARC, SPF then contributes nothing, and the message has to pass on DKIM alone. Some receivers go further and treat PermError as a fail.</p>
+
+<h2>What counts toward the 10</h2>
+<table>
+    <tr><th>Term</th><th>Costs a lookup?</th></tr>
+    <tr><td><code>include:</code></td><td>Yes, one, plus everything inside the included record</td></tr>
+    <tr><td><code>a</code>, <code>mx</code></td><td>Yes, one each</td></tr>
+    <tr><td><code>exists:</code>, <code>ptr</code></td><td>Yes, one each</td></tr>
+    <tr><td><code>redirect=</code></td><td>Yes, one, plus everything inside the target record</td></tr>
+    <tr><td><code>ip4:</code>, <code>ip6:</code>, <code>all</code></td><td>No</td></tr>
+</table>
+<p>The catch is the nesting. <code>include:_spf.example-provider.com</code> looks like one lookup, but if that record contains three more includes, it costs four. Large providers split their address lists across several records, so a single include of theirs often costs three or four lookups by itself. Three or four services like that and you are past 10.</p>
+<p>Two smaller limits sit next to the main one. An <code>mx</code> term may lead to at most 10 address lookups for the mail servers it finds. And at most two lookups may come back empty ("void lookups", for example an include that points at a name that no longer exists); a third is also a PermError. That second one bites when a service you stopped using deletes its SPF record but your include for it stays.</p>
+
+<h2>Find out where your lookups go</h2>
+<p>Counting by hand means fetching every included record, and every record those include. Our <a href="/tools/spf-checker/">SPF checker</a> does that for you: enter the domain and it follows the whole chain, shows the total against the limit, and lists what each term costs. Start there, because the fix depends on which includes are the expensive ones.</p>
+
+<h2>Five ways to get back under 10</h2>
+
+<h3>1. Remove services you no longer use</h3>
+<p>The most common cause, and the safest fix. Records collect includes over the years: a newsletter tool you left, a help desk you replaced, a website plugin that once sent mail. If nothing sends through it any more, take its include out.</p>
+
+<h3>2. Check whether a service needs your SPF at all</h3>
+<p>SPF checks the domain in the message's hidden <b>envelope sender</b> (the Return-Path), not the From line people see. Many newsletter and transactional services send with their own bounce domain as the envelope sender, so receivers check <em>their</em> SPF record, never yours, and your include for them does nothing. Look at the <code>Return-Path</code> header of a message the service sent for you. If it is not your domain (or a subdomain of yours), that service's include can usually go. What such services need instead is DKIM signing for your domain, which is what makes their mail pass DMARC.</p>
+
+<h3>3. Drop ptr, and a or mx you do not need</h3>
+<p><code>ptr</code> is slow, and the standard itself says not to use it. <code>a</code> and <code>mx</code> are only needed if your web server or your inbound mail servers actually send mail as your domain. With a hosted mailbox provider, the provider's include already covers sending, and <code>mx</code> is often a leftover that costs a lookup (or more) for nothing.</p>
+
+<h3>4. Give heavy senders their own subdomain</h3>
+<p>Each domain name has its own SPF record and its own budget of 10. If marketing mail goes out as <code>news.example.com</code> and receipts as <code>billing.example.com</code>, each of those names gets an SPF record with just the services it uses, and the main domain keeps only the mailbox provider. This is the cleanest long-term structure, and most sending services support a custom sending subdomain.</p>
+
+<h3>5. Replace an include with its addresses ("flattening")</h3>
+<p>You can look up the IP ranges behind an include and write them into your record as <code>ip4:</code> and <code>ip6:</code> terms, which cost nothing. It works, but the ranges belong to the provider and change without notice. A flattened record that is not kept up to date fails quietly the day they add a server. Use it only for a provider that publishes stable, documented ranges, or with a service that re-flattens automatically, and prefer fixes 1 to 4.</p>
+
+<h2>Things that do not work</h2>
+<ul>
+    <li><b>A second SPF record.</b> Splitting the terms over two <code>v=spf1</code> records makes things worse: with more than one, the result is PermError straight away.</li>
+    <li><b>Changing <code>~all</code> to <code>-all</code> or <code>?all</code>.</b> The ending is only reached if evaluation finishes. Past 10 lookups it never does.</li>
+    <li><b>Ignoring it because mail still arrives.</b> It often does, because DKIM is carrying the message. But one DKIM problem later and that mail has no fallback.</li>
+</ul>
+
+<h2>A quick example</h2>
+<p>A record that grew over time:</p>
+<pre><code>v=spf1 a mx include:mailbox-provider.example include:newsletter.example
+       include:helpdesk.example include:old-crm.example ~all</code></pre>
+<p>Say the checker reports 13 lookups. The CRM was dropped last year, the help desk sends with its own Return-Path (so its include is unused), and the domain's web server does not send mail. Removing <code>old-crm</code>, <code>helpdesk</code>, <code>a</code> and <code>mx</code> leaves:</p>
+<pre><code>v=spf1 include:mailbox-provider.example include:newsletter.example ~all</code></pre>
+<p>Check again, confirm you are under 10, and send a test message from each service that remains.</p>
+
+<div class="next"><b>Check your record now</b>The <a href="/tools/spf-checker/">SPF checker</a> counts every lookup, flags duplicate records and empty includes, and explains each term. Free, no sign-up, lookups not saved.</div>

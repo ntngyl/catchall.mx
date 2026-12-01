@@ -18,7 +18,7 @@ from datetime import date
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://catchall.mx'
 MX_HOST = 'mail.catchall.mx'
-CSS_VERSION = "5"
+CSS_VERSION = "6"
 esc = html.escape
 
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' "
@@ -59,7 +59,7 @@ def page(path, title, description, body, here='', ld=()):
                       for x in ld)
     nav = ''.join(f'<a href="{h}"{" class=here" if key == here else ""}>{label}</a>'
                   for key, h, label in (('home', '/#setup', 'How it works'), ('guides', '/guides/', 'Setup guides'),
-                                        ('tools', '/tools/', 'DNS tools')))
+                                        ('tools', '/tools/', 'DNS tools'), ('blog', '/blog/', 'Blog')))
     doc = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -77,6 +77,7 @@ def page(path, title, description, body, here='', ld=()):
     <meta property="og:site_name" content="CatchAll.mx">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="{FAVICON}">
+    <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
     <link rel="stylesheet" href="/site.css?v={CSS_VERSION}">{scripts}
 </head>
 <body>
@@ -95,6 +96,7 @@ def page(path, title, description, body, here='', ld=()):
             <nav>
                 <a href="/guides/">Setup guides</a>
                 <a href="/tools/">DNS tools</a>
+                <a href="/blog/">Blog</a>
                 <a href="/compare/">Compare</a>
                 <a href="/setup/">Record builder</a>
                 <a href="/report">Report abuse</a>
@@ -509,6 +511,11 @@ def build_guides():
     body += sec('Providers', links([(p['name'] + (f' ({p["also"]})' if p.get('also') else ''),
                                      f'MX: {p["host"]} {"@" if p["apex"] else "empty"}, {p["mx"][0][0] if p["mx"][0][0] != "Priority" else p["mx"][1][0]} mail.catchall.mx.',
                                      f'/guides/{p["slug"]}/') for p in PROVIDERS]))
+    svc = load_articles('guides')
+    if svc:
+        body += sec('Already have mailboxes?', links([(re.sub(r'<[^>]+>', '', a['h1']), a['description'][:110].rsplit(' ', 1)[0] + '…',
+                                                      f'/guides/{a["slug"]}/') for a in svc]),
+                    'Catch-all inside the email service you already pay for.')
     body += sec('Somewhere else?', f'''
                 <p>Any provider that lets you add MX and TXT records works. The records are:</p>
                 <div class="rec"><span class="t">MX</span><span class="v">{MX_HOST} &nbsp;priority 10</span><button class="copy" data-copy="{MX_HOST}">Copy</button></div>
@@ -518,6 +525,98 @@ def build_guides():
     page('guides', 'Catch-All Email Setup Guides by DNS Provider',
          'How to set up free catch-all email forwarding at Cloudflare, GoDaddy, Namecheap, Squarespace, Porkbun, IONOS, Hostinger, Route 53 and OVHcloud: the exact menus and fields.',
          body, 'guides', ld=[crumbs_ld([('catchall.mx', '/'), ('Setup guides', '/guides/')])])
+
+
+# ------------------------------------------------------------------ articles (blog posts and service guides)
+#
+# Each article is one file: web/content/blog/<slug>.html -> /blog/<slug>/
+#                           web/content/guides/<slug>.html -> /guides/<slug>/
+# The file starts with "key: value" lines (title, h1, description, published, updated, optional
+# draft: yes), then a line with three dashes, then the article body as HTML.
+
+SECTIONS = {'blog': ('Blog', '/blog/'), 'guides': ('Setup guides', '/guides/')}
+
+
+def load_articles(section):
+    folder = os.path.join(ROOT, 'content', section)
+    out = []
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        if not name.endswith('.html'):
+            continue
+        text = open(os.path.join(folder, name)).read()
+        meta_txt, body = text.split('\n---\n', 1)
+        meta = dict(line.split(':', 1) for line in meta_txt.strip().splitlines())
+        meta = {k.strip(): v.strip() for k, v in meta.items()}
+        if meta.get('draft') == 'yes':
+            continue
+        meta.setdefault('h1', meta['title'])
+        meta.setdefault('updated', meta['published'])
+        meta['slug'], meta['body'], meta['section'] = name[:-5], body.strip(), section
+        out.append(meta)
+    return sorted(out, key=lambda a: a['published'], reverse=True)
+
+
+def nice_date(iso):
+    d = date.fromisoformat(iso)
+    return f'{d.day} {d.strftime("%B %Y")}'
+
+
+def build_article(a):
+    label, home = SECTIONS[a['section']]
+    path = f'{a["section"]}/{a["slug"]}'
+    when = f'<time datetime="{a["published"]}">{nice_date(a["published"])}</time>'
+    if a['updated'] != a['published']:
+        when += f' · updated <time datetime="{a["updated"]}">{nice_date(a["updated"])}</time>'
+    body = f'''        <section class="post-head"><div class="wrap">
+            <p class="crumbs"><a href="/">catchall.mx</a> / <a href="{home}">{label}</a></p>
+            <h1>{a["h1"]}</h1>
+            <p class="lede">{a["description"]}</p>
+            <p class="meta">{when}</p>
+        </div></section>
+        <article class="post"><div class="wrap prose">
+{a["body"]}
+        </div></article>'''
+    ld = [{'@context': 'https://schema.org', '@type': 'BlogPosting' if a['section'] == 'blog' else 'TechArticle',
+           'headline': re.sub(r'<[^>]+>', '', a['h1']), 'description': a['description'],
+           'datePublished': a['published'], 'dateModified': a['updated'], 'mainEntityOfPage': f'{SITE}/{path}/',
+           'image': f'{SITE}/og-image.png', 'inLanguage': 'en',
+           'author': {'@type': 'Organization', 'name': 'catchall.mx', 'url': SITE + '/'},
+           'publisher': {'@type': 'Organization', 'name': 'catchall.mx', 'url': SITE + '/'}},
+          crumbs_ld([('catchall.mx', '/'), (label, home), (re.sub(r'<[^>]+>', '', a['h1']), f'/{path}/')])]
+    page(path, a['title'], a['description'], body, a['section'], ld=ld)
+
+
+def build_articles():
+    posts = load_articles('blog')
+    for a in posts + load_articles('guides'):
+        build_article(a)
+    items = ''.join(f'<li><a href="/blog/{a["slug"]}/">{a["h1"]}</a><p>{a["description"]}</p>'
+                    f'<time datetime="{a["published"]}">{nice_date(a["published"])}</time></li>' for a in posts)
+    body = head([('catchall.mx', '/')], 'Blog',
+                'Notes on email DNS, deliverability and running a free email forwarder: what breaks, why, and how to fix it.')
+    body += f'''        <section class="post"><div class="wrap">
+            <ul class="posts">{items}</ul>
+            <p class="soft" style="margin-top:28px">New posts also arrive by <a href="/blog/feed.xml">RSS</a>.</p>
+        </div></section>'''
+    page('blog', 'Blog: Email DNS, Deliverability and Forwarding Notes',
+         'Practical notes on SPF, DKIM, DMARC, catch-all email and keeping forwarded mail out of spam, from the people who run catchall.mx.',
+         body, 'blog', ld=[crumbs_ld([('catchall.mx', '/'), ('Blog', '/blog/')])])
+    # RSS
+    from email.utils import format_datetime
+    from datetime import datetime, timezone
+    def rfc(d):
+        return format_datetime(datetime.fromisoformat(d).replace(tzinfo=timezone.utc))
+    rss = ''.join(f'''  <item><title>{esc(re.sub(r"<[^>]+>", "", a["h1"]))}</title><link>{SITE}/blog/{a["slug"]}/</link>
+    <guid>{SITE}/blog/{a["slug"]}/</guid><pubDate>{rfc(a["published"])}</pubDate><description>{esc(a["description"])}</description></item>
+''' for a in posts)
+    with open(os.path.join(ROOT, 'blog', 'feed.xml'), 'w') as f:
+        f.write(f'''<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>catchall.mx blog</title><link>{SITE}/blog/</link>
+  <description>Email DNS, deliverability and forwarding notes from catchall.mx</description><language>en</language>
+{rss}</channel></rss>
+''')
+    return posts
 
 
 # ------------------------------------------------------------------ comparisons
@@ -707,6 +806,8 @@ Facts on this page were last reviewed on {CHECKED}.
 - [Setup guides by DNS provider]({SITE}/guides/): {", ".join(p["name"] for p in PROVIDERS)}
 - [Comparison with other forwarders]({SITE}/compare/): {", ".join(r["name"] for r in RIVALS)}
 - [Free email DNS tools]({SITE}/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker
+- [Blog]({SITE}/blog/): {"; ".join(re.sub(r"<[^>]+>", "", x["h1"]) for x in load_articles("blog"))}
+- Catch-all in other email services: {"; ".join(f"{SITE}/guides/{x['slug']}/" for x in load_articles("guides"))}
 - [Source code](https://github.com/ntngyl/catchall.mx)
 - [Full reference for AI assistants]({SITE}/llms-full.txt)
 """
@@ -803,5 +904,6 @@ if __name__ == '__main__':
     build_tools()
     build_guides()
     build_compare()
+    build_articles()
     build_sitemap()
     print(f'{len(written)} pages written:', ', '.join(written))

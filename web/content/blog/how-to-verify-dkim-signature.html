@@ -1,0 +1,66 @@
+title: How to Verify a DKIM Signature (and Why DKIM Fails)
+h1: How to verify a DKIM signature, and why DKIM fails
+description: Check whether an email's DKIM signature passed, read the result in the headers, and track down the usual reasons it fails: a missing or mismatched key, a changed message, or a signature for the wrong domain.
+published: 2026-12-01
+---
+<p>A DKIM record can look perfect in DNS and still fail on real mail. The DNS record is only half of DKIM; the other half is the signature inside each message. To know whether DKIM works, check both: the record (our <a href="/tools/dkim-checker/">DKIM checker</a> does that) and a real message that was signed with it. This post covers the second part.</p>
+
+<h2>Step 1: send yourself a message and open its headers</h2>
+<p>Send an email from the domain you are testing to a mailbox at a large provider, then look at the full headers of the received copy.</p>
+<ul>
+    <li><b>Gmail:</b> open the message, click <b>More</b> (the three dots next to Reply), then <b>Show original</b>. (<a href="https://support.google.com/mail/answer/29436">Google's instructions</a>)</li>
+    <li><b>Outlook on the web and the new Outlook:</b> open the message, then <b>More actions</b> → <b>View</b> → <b>View message details</b>. (<a href="https://support.microsoft.com/office/cd039382-dc6e-4264-ac74-c048563d212c">Microsoft's instructions</a>)</li>
+    <li><b>Classic Outlook for Windows:</b> open the message in its own window, then <b>File</b> → <b>Properties</b>, and read the <b>Internet headers</b> box.</li>
+</ul>
+<p>Gmail's "Show original" page also prints a short summary at the top, such as <code>DKIM: 'PASS' with domain example.com</code>. That line alone answers most questions.</p>
+
+<h2>Step 2: read the Authentication-Results header</h2>
+<p>The receiving server writes its verdict into an <code>Authentication-Results</code> header (<a href="https://www.rfc-editor.org/rfc/rfc8601">RFC 8601</a>). Look for the part that starts with <code>dkim=</code>:</p>
+<pre><code>Authentication-Results: mx.google.com;
+       dkim=pass header.i=@example.com header.s=s1 header.b=AbCdEf12;
+       spf=pass smtp.mailfrom=example.com;
+       dmarc=pass (p=QUARANTINE) header.from=example.com</code></pre>
+<table>
+    <tr><th>Result</th><th>Meaning</th></tr>
+    <tr><td><code>dkim=pass</code></td><td>The signature verified against the key in DNS. <code>header.i</code> or <code>header.d</code> shows which domain signed, <code>header.s</code> the selector.</td></tr>
+    <tr><td><code>dkim=fail</code></td><td>A key was found but the signature did not match it, or the message changed after signing.</td></tr>
+    <tr><td><code>dkim=neutral</code> / <code>permerror</code></td><td>The signature could not be checked: usually no key at that selector, or a broken record.</td></tr>
+    <tr><td><code>dkim=temperror</code></td><td>DNS did not answer in time. Usually goes away on its own.</td></tr>
+    <tr><td><code>dkim=none</code></td><td>The message was not signed at all.</td></tr>
+</table>
+<p>A message can carry several signatures (your domain's and your email provider's, for example), and you will see one <code>dkim=</code> result for each.</p>
+
+<h2>Step 3: if it failed, read the signature itself</h2>
+<p>Find the <code>DKIM-Signature</code> header in the same message. The tags that matter for troubleshooting:</p>
+<pre><code>DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=example.com; s=s1;
+       h=from:to:subject:date:message-id; bh=47DEQpj8HBSa...; b=AbCdEf12...</code></pre>
+<ul>
+    <li><code>d=</code> is the signing domain and <code>s=</code> the selector. Together they say where the key lives: <code>s1._domainkey.example.com</code>. Put both into the <a href="/tools/dkim-checker/">DKIM checker</a> to see exactly what receivers find there.</li>
+    <li><code>bh=</code> is a hash of the body; <code>b=</code> is the signature over the listed headers (<code>h=</code>) and that hash.</li>
+    <li><code>c=</code> says how strictly whitespace and letter case are compared. <code>relaxed</code> tolerates small changes; <code>simple</code> breaks on almost anything.</li>
+</ul>
+
+<h2>Why DKIM fails: the usual causes</h2>
+
+<h3>No key at that selector</h3>
+<p>The record was never published, it is on the wrong name (<code>s1._domainkey.example.com.example.com</code> is a classic when a DNS form adds the domain itself), or it was published minutes ago and has not spread yet. Result: <code>neutral</code> or <code>permerror</code>, often with "no key" in the text.</p>
+
+<h3>The published key is not the one the service signs with</h3>
+<p>The service rotated its key and you still have the old one, or you set up DKIM twice and pasted the key from the first attempt. The record looks valid on its own, but it does not match the signature. Generate or copy the key again from the sending service and replace the record.</p>
+
+<h3>The key in DNS is damaged</h3>
+<p>A 2048-bit key is long, and some DNS forms cut it short or split it in a way that loses characters. Quote marks pasted into a form that adds its own become part of the value. Either way the key is unusable. The <a href="/tools/dkim-checker/">checker</a> flags short keys and stray quotes.</p>
+
+<h3>The message changed after it was signed</h3>
+<p>If anything alters the signed headers or the body on the way, the hash no longer matches. Typical culprits: mailing lists that add a footer or a <code>[list]</code> tag to the subject, security gateways that rewrite links or add a banner, and old forwarding setups that re-encode the message. The header usually says "body hash did not verify". The fix is on the side that modifies the mail, or in using <code>c=relaxed</code> when the service lets you choose.</p>
+
+<h3>It passed, but for the wrong domain</h3>
+<p>This one confuses people because the result says <code>pass</code>. If the signature is <code>d=sendingservice.example</code> while your From line says <code>you@yourdomain.com</code>, DKIM passed for the service's domain, not yours. For DMARC, the DKIM domain has to match the From domain. The fix is to set up "custom DKIM" or "domain authentication" in that service, so it signs as your domain.</p>
+
+<h3>The signature has expired</h3>
+<p>A signature may carry an <code>x=</code> tag with an expiry time. Messages checked after that time fail. It is rare, and mostly seen when old messages are re-tested.</p>
+
+<h2>Forwarding and DKIM</h2>
+<p>When mail is forwarded, SPF stops matching, because the forwarder's server is not in the original sender's SPF record. DKIM survives forwarding as long as the forwarder leaves the message alone, which is why it matters so much. <a href="/">catchall.mx</a> passes messages with a valid DKIM signature through untouched for exactly this reason.</p>
+
+<div class="next"><b>Check the DNS side</b>The <a href="/tools/dkim-checker/">DKIM checker</a> looks up the key for any domain and selector, or tries thirty common selectors for you, and checks length, truncation and quote marks. Free, no sign-up.</div>

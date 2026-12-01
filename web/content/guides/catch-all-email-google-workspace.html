@@ -1,0 +1,38 @@
+title: Google Workspace Catch-All Email: How to Set It Up (2026)
+h1: How to set up a catch-all email address in Google Workspace
+description: Send mail for every address that does not exist at your Google Workspace domain to one mailbox or group, using a Gmail routing rule in the Admin console. Exact steps, how long it takes, and what to watch out for.
+published: 2026-12-01
+---
+<p>A catch-all address receives mail sent to any address at your domain that does not exist: <code>sales@</code>, <code>jobs2019@</code>, a typo of someone's name. Google Workspace does this with a <b>routing rule</b> in the Admin console. There is no separate catch-all switch any more; the rule replaces it.</p>
+
+<div class="tip"><b>Before you start.</b> You need to be a super administrator, or an admin with the Gmail settings privilege. The catch-all destination must already exist: a user's mailbox, or a <b>Google Group</b> if several people should see the mail. Pointing the rule at an address with no mailbox makes mail bounce.</div>
+
+<h2>The steps</h2>
+<ol>
+    <li>Sign in to the <a href="https://admin.google.com">Google Admin console</a>.</li>
+    <li>Go to <b>Apps</b> → <b>Google Workspace</b> → <b>Gmail</b> → <b>Routing</b>.</li>
+    <li>In the <b>Routing</b> setting, click <b>Configure</b> (or <b>Add another rule</b> if rules already exist) and give the rule a name, such as "Catch-all".</li>
+    <li>Under the messages the rule affects, tick <b>Inbound</b>.</li>
+    <li>Under what to do, choose to modify the message, tick <b>Change envelope recipient</b>, choose <b>Replace recipient</b>, and enter the catch-all address, for example <code>catchall@yourdomain.com</code>.</li>
+    <li>Click <b>Show more options</b> and limit the rule to accounts that do not exist: tick <b>All inactive and unrecognized accounts</b>, and leave the options for active user accounts and group accounts unticked. If you skip this, the rule redirects mail for <em>everyone</em>.</li>
+    <li>Click <b>Save</b>.</li>
+</ol>
+<p class="soft">Steps checked against Google's help article <a href="https://support.google.com/a/answer/12943537">"Get misaddressed email in a catch-all mailbox"</a> in December 2026. Google renames buttons from time to time; if a label differs slightly, the order of the steps stays the same. On older <b>Standard Legacy</b> editions the screen is different: <b>Gmail</b> → <b>Routing</b> → <b>Catch-all address</b> → <b>Forward the mail to</b>, with just the username.</p>
+
+<h2>Test it</h2>
+<p>Changes can take up to 24 hours, though they usually apply much sooner. Then send a message from an outside account (a personal Gmail works) to an address that does not exist, such as <code>test-catchall-123@yourdomain.com</code>. It should arrive in the catch-all mailbox with the original address still visible in the To line.</p>
+<p>If the message bounces instead, the rule is not active yet, the destination address is wrong, or the "unrecognized accounts" option was not ticked.</p>
+
+<h2>Things to know</h2>
+<h3>Expect more spam</h3>
+<p>Spammers guess addresses: <code>info@</code>, <code>admin@</code>, random names. Without a catch-all those bounce; with one, all of it lands in your catch-all mailbox. Gmail's spam filter still runs, but the volume goes up. Many people keep the catch-all on a Group, or on a mailbox they only check now and then.</p>
+<h3>Aliases may be enough</h3>
+<p>If you only want a handful of extra addresses, give a user up to 30 <a href="https://support.google.com/a/answer/33327">email aliases</a> instead. Mail to an alias goes straight to that user, and nothing else gets through.</p>
+<h3>Undo it</h3>
+<p>Go back to <b>Gmail</b> → <b>Routing</b>, point at the rule and choose <b>Disable</b> or <b>Delete</b>.</p>
+
+<h2>No Google Workspace on this domain?</h2>
+<p>If the domain does not have mailboxes at all, and you just want everything sent to an inbox you already have (a personal Gmail, for example), you do not need a paid Workspace plan for that. <a href="/">catchall.mx</a> forwards every address at a domain for free with two DNS records and no account.</p>
+<p>Do not use it <em>alongside</em> Workspace on the same domain, though: a domain's mail goes to one place, and pointing the MX record at catchall.mx moves all of it away from your Workspace mailboxes. For a domain that already has Workspace, the routing rule above is the right tool.</p>
+
+<div class="next"><b>Check the domain's mail setup</b>The <a href="/tools/">email DNS checker</a> shows the domain's MX, SPF, DKIM and DMARC records in one go, so you can confirm Workspace is set up correctly before adding the rule.</div>

@@ -1,0 +1,65 @@
+title: Microsoft 365 Catch-All Email: How to Set It Up in Exchange Online
+h1: How to set up a catch-all email address in Microsoft 365
+description: Microsoft 365 has no catch-all setting, but Exchange Online can do it with three parts: an internal-relay domain, a group of real recipients, and a mail flow rule. Exact steps, PowerShell, and the trade-offs Microsoft does not spell out.
+published: 2026-12-01
+---
+<p>A catch-all mailbox receives mail sent to any address at your domain that does not exist. Google Workspace has a setting for it; <b>Microsoft 365 does not</b>, and Microsoft does not document a catch-all procedure. By default, Exchange Online refuses mail for unknown addresses before it is even filtered (Microsoft calls this <a href="https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/use-directory-based-edge-blocking">Directory-Based Edge Blocking</a>).</p>
+<p>You can still build one from three standard Exchange features. The method below is the one widely used by Exchange administrators. Every setting in it is documented by Microsoft; the combination is not an official Microsoft recipe, so read the trade-offs at the end before turning it on.</p>
+
+<div class="tip"><b>What you need.</b> An Exchange administrator role, the <a href="https://admin.exchange.microsoft.com">Exchange admin center</a>, and about 30 minutes plus a few hours of waiting for changes to apply. This does not work for hybrid setups with on-premises Exchange.</div>
+
+<h2>1. Create the catch-all mailbox</h2>
+<p>Create a <a href="https://learn.microsoft.com/en-us/microsoft-365/admin/email/create-a-shared-mailbox">shared mailbox</a>, for example <code>catchall@yourdomain.com</code>. A shared mailbox needs no licence up to 50 GB, and you can give several people access. Each of them needs their own licensed mailbox to open it.</p>
+
+<h2>2. Make a group of every real address</h2>
+<p>The rule in step 4 needs to know which addresses exist, so that only the others are redirected. A <b>dynamic distribution group</b> keeps that list up to date by itself. Create one that contains all recipients, in Exchange Online PowerShell:</p>
+<pre><code>New-DynamicDistributionGroup -Name "All recipients (catch-all exception)" -IncludedRecipients AllRecipients</code></pre>
+<p>That covers user mailboxes, shared mailboxes (including the catch-all itself, which prevents a loop), groups and contacts. Hide it from the address book if you do not want people to send to it.</p>
+<p>Microsoft notes that a new dynamic group takes <a href="https://learn.microsoft.com/en-us/exchange/recipients-in-exchange-online/manage-dynamic-distribution-groups/modern-dynamic-distribution-groups">about two hours</a> before its membership is calculated, and the membership is then refreshed once every 24 hours.</p>
+
+<h2>3. Set the domain to Internal relay</h2>
+<p>In the Exchange admin center, go to <b>Mail flow</b> → <b>Accepted domains</b>, select your domain, and under <b>This accepted domain is</b> choose <b>Internal relay</b>. Save.</p>
+<p>Or in PowerShell:</p>
+<pre><code>Set-AcceptedDomain -Identity yourdomain.com -DomainType InternalRelay</code></pre>
+<p>With <b>Authoritative</b> (the default), mail for unknown recipients is rejected. With <b>Internal relay</b> it is accepted, which is what lets the rule in the next step catch it. (<a href="https://learn.microsoft.com/en-us/exchange/mail-flow-best-practices/manage-accepted-domains/manage-accepted-domains">Microsoft: manage accepted domains</a>)</p>
+
+<h2>4. Add the mail flow rule</h2>
+<p>Go to <b>Mail flow</b> → <b>Rules</b> → <b>Add a rule</b> → <b>Create a new rule</b>, and fill in:</p>
+<table>
+    <tr><td>Name</td><td>Catch-all</td></tr>
+    <tr><td>Apply this rule if</td><td><b>The recipient</b> → domain is → <code>yourdomain.com</code></td></tr>
+    <tr><td>Do the following</td><td><b>Redirect the message to</b> → these recipients → the catch-all mailbox</td></tr>
+    <tr><td>Except if</td><td><b>The recipient</b> → <b>is a member of this group</b> → the group from step 2</td></tr>
+</table>
+<p>On the next page leave the mode on <b>Enforce</b>, then <b>Finish</b>. Rules created in the admin center <b>start disabled</b>: open the rule and switch it on under <b>Enable or disable rule</b>. (<a href="https://learn.microsoft.com/en-us/exchange/security-and-compliance/mail-flow-rules/manage-mail-flow-rules">Microsoft: manage mail flow rules</a>)</p>
+<p>The same rule in PowerShell, enabled straight away:</p>
+<pre><code>New-TransportRule -Name "Catch-all" `
+  -RecipientDomainIs yourdomain.com `
+  -ExceptIfSentToMemberOf "All recipients (catch-all exception)" `
+  -RedirectMessageTo catchall@yourdomain.com</code></pre>
+<p>The redirect target must be a mailbox; Exchange Online does not accept a distribution group there.</p>
+
+<h2>5. Wait, then test</h2>
+<p>A new rule can take 30 minutes or more to apply, and the group from step 2 needs its first membership calculation. Then, from an outside account:</p>
+<ol>
+    <li>Send to an address that does not exist, such as <code>test-catchall-123@yourdomain.com</code>. It should arrive in the catch-all mailbox.</li>
+    <li>Send to a real user. It should arrive in their mailbox as usual, <em>not</em> in the catch-all.</li>
+    <li>Send to a group address, if you use groups. It should reach the group's members.</li>
+</ol>
+
+<h2>The trade-offs</h2>
+<h3>More spam gets in</h3>
+<p>With Authoritative, mail for made-up addresses is turned away before any filtering. With Internal relay it is accepted and filtered, so the catch-all mailbox receives everything spammers guess at. Microsoft's own advice is not to choose Internal relay when all of a domain's recipients are in Microsoft 365, precisely because it turns that early blocking off.</p>
+<h3>New users can be redirected for a while</h3>
+<p>The rule uses the group's membership, refreshed every 24 hours, and rules cache group membership for a few hours more. A brand-new mailbox can therefore have its mail redirected to the catch-all until it shows up in the group. After adding users, force a refresh (at most once an hour):</p>
+<pre><code>Set-DynamicDistributionGroup -Identity "All recipients (catch-all exception)" -ForceMembershipRefresh</code></pre>
+<h3>Undo it</h3>
+<p>Disable or delete the rule, and set the domain back to <b>Authoritative</b>. Blocking of unknown addresses resumes.</p>
+
+<h2>A simpler option for spare domains</h2>
+<p>If what you want is a catch-all on a domain that has <em>no</em> Microsoft 365 mailboxes (a side project, an old brand, a domain used for sign-ups), you do not need any of the above. <a href="/">catchall.mx</a> forwards every address at a domain to an inbox you already have, for free, with two DNS records and no account.</p>
+<p>It is not for a domain whose mail lives in Microsoft 365: a domain's mail goes to one place, and pointing its MX record at catchall.mx would take it away from your Microsoft 365 mailboxes.</p>
+
+<p class="soft">Settings and timings checked against Microsoft Learn in December 2026. Admin center labels change from time to time; the PowerShell commands are the most stable reference.</p>
+
+<div class="next"><b>Check the domain first</b>The <a href="/tools/">email DNS checker</a> shows MX, SPF, DKIM and DMARC for the domain in one go, so you can confirm Microsoft 365 is receiving its mail before you change anything.</div>

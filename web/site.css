@@ -172,3 +172,28 @@ footer a { text-decoration: none; } footer a:hover { color: var(--ink); }
     .cmp2 thead th:first-child { display: none; }
     .cmp2 th[scope=row] { grid-column: 1 / -1; margin-bottom: 2px; }
 }
+
+/* articles: blog posts and long guides, one readable column */
+.post .wrap, .post-head .wrap { max-width: 780px; }
+.post-head { padding: 56px 0 8px; }
+.post-head .meta { margin-top: 18px; font-size: 14px; color: var(--faint); }
+.post { padding: 28px 0 64px; }
+.prose > * + * { margin-top: 16px; }
+.prose h2 { font-size: 25px; line-height: 1.2; letter-spacing: -.03em; font-weight: 650; margin-top: 48px; }
+.prose h3 { margin-top: 30px; }
+.prose h3 + p { color: inherit; margin-top: 6px; }
+.prose ul, .prose ol { padding-left: 22px; }
+.prose li + li { margin-top: 6px; }
+.prose pre { background: var(--wash); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.55 var(--mono); }
+.prose pre code { font-size: inherit; }
+.prose table { margin: 8px 0 8px; }
+.prose .tip { margin: 24px 0; }
+.prose .next { margin-top: 48px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 10px; }
+.prose .next b { display: block; margin-bottom: 4px; }
+.posts { list-style: none; }
+.posts li { padding: 22px 0; border-bottom: 1px solid var(--line); }
+.posts li:first-child { padding-top: 0; }
+.posts a { font-size: 19px; font-weight: 650; letter-spacing: -.02em; text-decoration: none; }
+.posts a:hover { text-decoration: underline; }
+.posts p { margin-top: 6px; color: var(--soft); }
+.posts time { display: block; margin-top: 6px; font-size: 13.5px; color: var(--faint); }

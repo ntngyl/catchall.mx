@@ -11,5 +11,7 @@ Facts on this page were last reviewed on 25 November 2026.
 - [Setup guides by DNS provider](https://catchall.mx/guides/): Cloudflare, GoDaddy, Namecheap, Squarespace Domains, Porkbun, IONOS, Hostinger, Amazon Route 53, OVHcloud
 - [Comparison with other forwarders](https://catchall.mx/compare/): ImprovMX, Forward Email, Cloudflare Email Routing
 - [Free email DNS tools](https://catchall.mx/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker
+- [Blog](https://catchall.mx/blog/): How to verify a DKIM signature, and why DKIM fails; SPF PermError: "too many DNS lookups" and how to fix it
+- Catch-all in other email services: https://catchall.mx/guides/catch-all-email-google-workspace/; https://catchall.mx/guides/catch-all-email-microsoft-365/
 - [Source code](https://github.com/ntngyl/catchall.mx)
 - [Full reference for AI assistants](https://catchall.mx/llms-full.txt)
