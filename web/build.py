@@ -1218,7 +1218,7 @@ TESTER_BOX = """
 
 TESTER_HOW = """
                 <ol class="steps">
-                    <li><b>Get a test address.</b><p>It is made for you alone and works for 30 minutes.</p></li>
+                    <li><b>Get a test address.</b><p>It is made for you alone and works for 24 hours. You also get a report link, so a late delivery still shows up.</p></li>
                     <li><b>Send a normal email to it.</b><p>From the mailbox, app or newsletter tool you want to check. Write it like a real message; an empty one scores worse than real mail would.</p></li>
                     <li><b>Read the result.</b><p>SPF, DKIM and DMARC as a receiving server sees them, the sending server's reverse DNS, blocklists, and a spam score, each with what to change.</p></li>
                 </ol>"""
@@ -1238,9 +1238,9 @@ def build_tester():
          'and DKIM checked. That last part, DMARC alignment, is where most setups go wrong and only shows up on a real message.'),
         ('Is my email stored?',
          'No. The message is read once, in memory, and thrown away. Only the result (pass or fail for each check, the '
-         'sending domain and server, the spam score) is kept, and it is deleted when the test address expires 30 minutes after you created it.'),
+         'sending domain and server, the spam score) is kept, and it is deleted when the test address expires, 24 hours after you created it.'),
         ('Nothing shows up. What now?',
-         'Check that you sent to the exact address, and that it has not expired. If your server is on a major blocklist, '
+         'Some senders take minutes or hours; keep the report link and open it later. Check that you sent to the exact address, and that it has not expired. If your server is on a major blocklist, '
          'our server refuses the connection before the message arrives; that alone tells you the problem is the sending server.'),
         ('SPF passes but DMARC fails. Why?',
          'SPF checks the bounce address, which many services set to their own domain. DMARC needs SPF or DKIM to pass for '
@@ -1251,7 +1251,7 @@ def build_tester():
     ])
     body += q_html
     body += other_tools('/tools/email-tester/')
-    body += '\n        <script src="/tester.js?v=1" defer></script>'
+    body += '\n        <script src="/tester.js?v=2" defer></script>'
     d = ('Free email tester: send an email to a test address and see its SPF, DKIM and DMARC results, '
          'reverse DNS, blocklists and spam score, with what to fix. Nothing is stored.')
     page('tools/email-tester', 'Email Tester: Check SPF, DKIM and DMARC on a Real Email', d, body, 'tools',

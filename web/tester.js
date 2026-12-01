@@ -7,7 +7,10 @@
     const ICON = {success: '✓', error: '✗', warning: '!', info: '→'};
     const startBtn = document.getElementById('tester-start');
     const out = document.getElementById('tester-out');
-    let timer = null;
+    let timer = null, since = Date.now();
+    const left = (secs) => secs >= 5400 ? `${Math.round(secs / 3600)} hours` : `${Math.max(1, Math.round(secs / 60))} minutes`;
+    const reportLink = (token) => `${location.origin}${location.pathname}#${token}`;
+    const linkRow = (token) => `<div class="rec"><span class="t">Report link</span><span class="v">${esc(reportLink(token))}</span><button class="copy" data-copy="${esc(reportLink(token))}">Copy</button></div>`;
 
     const SPF = {
         pass: ['success', (d) => `The sending server is allowed by the SPF record of ${d}.`],
@@ -77,29 +80,31 @@
         if (hd.list_unsubscribe && !hd.one_click_unsubscribe) h += item('info', 'Unsubscribe without one-click.', 'Gmail and Yahoo ask bulk senders for List-Unsubscribe-Post: List-Unsubscribe=One-Click as well.');
         h += '</div>';
         if (dom) h += `<p class="soft" style="margin-top:14px">Look at the records themselves: <a href="/tools/spf-checker/?domain=${encodeURIComponent(dom)}">SPF</a> · <a href="/tools/dkim-checker/?domain=${encodeURIComponent(dom)}">DKIM</a> · <a href="/tools/dmarc-checker/?domain=${encodeURIComponent(dom)}">DMARC</a> for ${esc(dom)}.</p>`;
-        h += `<p class="soft">Only this result is kept, and it is deleted ${Math.max(1, Math.round((d.expires_in || 0) / 60))} minutes from now. The message itself was not stored. <a href="#" id="tester-again">Test another message</a></p>`;
+        if (d.token) h += `<div style="margin-top:14px">${linkRow(d.token)}</div>`;
+        h += `<p class="soft">Only this result is kept: open the link above to see it again. It is deleted ${left(d.expires_in || 0)} from now. The message itself was not stored. <a href="#" id="tester-again">Test another message</a></p>`;
         out.innerHTML = h;
         const again = document.getElementById('tester-again');
         if (again) again.onclick = (e) => { e.preventDefault(); history.replaceState(null, '', location.pathname); start(); };
     }
 
     function waiting(token, address, expiresIn) {
-        const mins = Math.max(1, Math.round(expiresIn / 60));
         out.innerHTML = `<div class="res"><div class="rec"><span class="t">Send to</span><span class="v">${esc(address)}</span><button class="copy" data-copy="${esc(address)}">Copy</button></div>` +
-            `<div class="note info"><span class="ic">…</span><div><b>Waiting for your message.</b> Send a normal email to this address from the account or service you want to test. The result appears here by itself, usually within a few seconds of it arriving. The address works for ${mins} more minutes.</div></div></div>`;
+            `<div class="note info"><span class="ic">…</span><div><b>Waiting for your message.</b> Send a normal email to this address from the account or service you want to test. The result appears here by itself, usually within a few seconds of it arriving.</div></div>` +
+            `<div class="note info"><span class="ic">→</span><div><b>Delivery can be slow.</b> Keep this link and open it any time in the next ${left(expiresIn)} to see the report:</div></div>${linkRow(token)}</div>`;
     }
 
     async function poll(token) {
         clearTimeout(timer);
         try {
             const d = await (await fetch(`/api/tester/${encodeURIComponent(token)}`)).json();
-            if (d.state === 'done') { render(d); return; }
+            if (d.state === 'done') { d.token = token; render(d); return; }
             if (d.state === 'expired' || d.error) {
                 out.innerHTML = '<div class="res plain warning">This test address has expired. Get a new one to try again.</div>';
                 startBtn.hidden = false; history.replaceState(null, '', location.pathname); return;
             }
         } catch (e) { /* network blip: keep polling */ }
-        timer = setTimeout(() => poll(token), 4000);
+        // every 4 s at first; after 10 minutes every 30 s (the report link works for 24 hours anyway)
+        timer = setTimeout(() => poll(token), Date.now() - since > 600000 ? 30000 : 4000);
     }
 
     async function start() {
@@ -108,7 +113,7 @@
             const d = await (await fetch('/api/tester/new', {method: 'POST'})).json();
             if (d.error) { out.innerHTML = `<div class="res plain error">${esc(d.error)}</div>`; return; }
             history.replaceState(null, '', location.pathname + '#' + d.token);
-            startBtn.hidden = true;
+            startBtn.hidden = true; since = Date.now();
             waiting(d.token, d.address, d.expires_in);
             poll(d.token);
         } catch (e) {
@@ -122,7 +127,7 @@
     if (/^[a-z2-7]{10}$/.test(t)) {
         startBtn.hidden = true;
         fetch(`/api/tester/${t}`).then((r) => r.json()).then((d) => {
-            if (d.state === 'done') render(d);
+            if (d.state === 'done') { d.token = t; render(d); }
             else if (d.state === 'waiting') { waiting(t, `test-${t}@catchall.mx`, d.expires_in); poll(t); }
             else { startBtn.hidden = false; history.replaceState(null, '', location.pathname); }
         }).catch(() => { startBtn.hidden = false; });

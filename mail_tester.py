@@ -7,7 +7,7 @@ message to it, and sees how SPF, DKIM, DMARC, the sending server and the spam
 filter judged it.
 
 Privacy: the message is read once, in memory. Only the verdict is kept, in
-Redis, until the address expires 30 minutes after it was created. No subject,
+Redis, until the address expires 24 hours after it was created. No subject,
 body or addresses are stored, only the sender's domain names and IP.
 """
 import json
@@ -24,7 +24,7 @@ import redis
 
 r = redis.Redis(decode_responses=True)
 
-TTL = 30 * 60
+TTL = 24 * 3600      # address and report both last 24 hours, so late deliveries still show up
 DOMAIN = 'catchall.mx'
 TOKEN_RE = re.compile(r'^[a-z2-7]{10}$')
 RSPAMD = 'http://127.0.0.1:11333/checkv2'

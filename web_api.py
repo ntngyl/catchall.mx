@@ -167,7 +167,7 @@ def api_confirm_bulk():
 
 @app.route('/api/tester/new', methods=['POST'])
 def api_tester_new():
-    """A one-time address for the email tester, valid 30 minutes."""
+    """A one-time address for the email tester, valid 24 hours."""
     import mail_tester
     if _over_limit('tester', 20):
         return jsonify({'error': 'Too many test addresses from your connection. Please try again in an hour.'}), 429
@@ -177,7 +177,7 @@ def api_tester_new():
 
 @app.route('/api/tester/<token>')
 def api_tester_get(token):
-    """The tester's verdict for one address: waiting, done, or gone after 30 minutes."""
+    """The tester's verdict for one address: waiting, done, or gone after 24 hours."""
     import mail_tester
     if _over_limit('testerpoll', 1500):
         return jsonify({'error': 'Too many requests. Please try again later.'}), 429
