@@ -88,6 +88,8 @@ def request_confirmation(domain, target, default_target):
         return 'declined'
 
     qname = queue_name(domain, target, default_target)
+    if approve_trusted(domain, target, qname):
+        return 'confirmed'
     sent_key = f"verify-sent:{qname}"
     if r.exists(sent_key):
         return 'recent'          # one email per destination every 10 minutes
@@ -248,6 +250,9 @@ def verify_domain_token(name, provided_token, action):
     # Get stored verification data
     verify_data = r.get(f"verify:{name}")
     if not verify_data or not verify_data.startswith("pending:"):
+        notice = r.get(f"notice:{name}")
+        if notice:
+            return _handle_notice(name, domain, notice, provided_token, action)
         return False, "This confirmation link has already been used or has expired."
 
     # Parse: pending:token:recipient_email
@@ -286,6 +291,8 @@ def verify_domain_token(name, provided_token, action):
         r.delete(f"verify:{name}")
         r.set(f"active:{domain}", int(time.time()))
         grant_consent(domain, recipient_email)
+        from routing import trust_mailbox
+        trust_mailbox(recipient_email)   # later domains pointing here start without a click
 
         # Flush the mail that was waiting for this destination
         count = flush_queue(name, recipient_email)
@@ -297,3 +304,97 @@ def verify_domain_token(name, provided_token, action):
 
     else:
         return False, "Invalid action"
+
+
+# --- trusted mailboxes: notice instead of confirmation ----------------------
+
+NOTICE_TTL = 30 * 86400   # the Block link in a notice works for 30 days
+
+
+def approve_trusted(domain, target, qname):
+    """
+    If the mailbox already confirmed another domain, start forwarding now,
+    send it a notice with a Block link, and deliver anything that was waiting.
+    Returns True when the domain was approved this way.
+    """
+    from routing import try_auto_approve
+    if not try_auto_approve(domain, target):
+        return False
+    r.delete(f"verify:{qname}")
+    send_notice_email(domain, target, qname)
+    try:
+        from queue_manager import flush_queue
+        flush_queue(qname, target)
+    except Exception as e:
+        logging.error(f"Flush after automatic approval failed for {domain}: {e}")
+    logging.info(f"Domain {domain} approved automatically for a trusted mailbox")
+    return True
+
+
+def send_notice_email(domain, recipient, qname):
+    token = secrets.token_urlsafe(32)
+    r.setex(f"notice:{qname}", NOTICE_TTL, f"notice:{token}:{recipient}")
+    block_url = f"https://catchall.mx/verify/{qname}?token={token}&action=block"
+
+    msg = MIMEMultipart('alternative')
+    msg['Subject'] = f"{domain} now forwards to you"
+    msg['From'] = f"{FROM_NAME} <{FROM_EMAIL}>"
+    msg['To'] = recipient
+    msg['Message-ID'] = email.utils.make_msgid(domain='catchall.mx')
+    msg['Date'] = email.utils.formatdate(localtime=True)
+
+    text_body = f"""Hi,
+
+The domain {domain} was set up to forward its email to you ({recipient}).
+
+You confirmed another domain with this address before, so forwarding started
+straight away and there is nothing to click.
+
+Not yours, or you don't want it? Block it here:
+{block_url}
+
+The link works for 30 days. After that you can still block the domain from
+the next email we forward.
+
+— catchall.mx
+"""
+    html_body = f"""<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+<body style="margin:0;padding:24px;background:#f6f6f7;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#0a0a0a">
+  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e7e8eb;border-radius:10px;padding:32px">
+    <p style="font-size:20px;font-weight:700;margin:0 0 16px">{domain} now forwards to you</p>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 12px">The domain <b>{domain}</b> was set up to forward its email to <b>{recipient}</b>.</p>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 24px;color:#5c6068">You confirmed another domain with this address before, so forwarding started straight away and there is nothing to click.</p>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 12px">Not yours, or you don't want it?</p>
+    <a href="{block_url}" style="display:inline-block;background:#0a0a0a;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px">Block {domain}</a>
+    <p style="font-size:12.5px;line-height:1.6;margin:24px 0 0;color:#8b9099">The link works for 30 days. catchall.mx, free email forwarding.</p>
+  </div>
+</body></html>"""
+    msg.attach(MIMEText(text_body, 'plain'))
+    msg.attach(MIMEText(html_body, 'html'))
+    try:
+        server = smtplib.SMTP(LOCAL_SMTP_HOST, LOCAL_SMTP_PORT, timeout=30)
+        server.send_message(msg)
+        server.quit()
+        logging.info(f"New-domain notice accepted by local Postfix for {domain}")
+        return True
+    except Exception as e:
+        logging.error(f"Failed to submit new-domain notice for {domain}: {e}")
+        return False
+
+
+def _handle_notice(name, domain, notice, provided_token, action):
+    parts = notice.split(":", 2)
+    if len(parts) != 3 or provided_token != parts[1]:
+        return False, "This link is not valid. Use the newest email we sent you."
+    recipient = parts[2]
+    if action == 'block':
+        from routing import revoke_consent
+        r.set(f"block:{domain}:{recipient}", "1")
+        revoke_consent(domain, recipient)
+        r.delete(f"notice:{name}")
+        logging.info(f"Domain {domain} BLOCKED from a new-domain notice")
+        return True, f"<strong>{domain}</strong> is blocked from forwarding to you."
+    if action == 'accept':
+        return True, f"Mail for <strong>{domain}</strong> is already forwarded to you."
+    return False, "Invalid action"

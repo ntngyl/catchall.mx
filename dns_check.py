@@ -146,12 +146,14 @@ def _check_forward(res, domain, result, issues):
     spam = next((t.split('=', 1)[1].strip() for t in values if t.startswith('catchall-spam=')), None)
     result['txt_records']['catchall-limit'] = (
         {'found': True, 'value': limit, 'valid': limit.isdigit()} if limit is not None
-        else {'found': False, 'default': '50'})
+        else {'found': False, 'default': '100'})
     result['txt_records']['catchall-spam'] = (
         {'found': True, 'value': spam, 'valid': spam in ('strict', 'moderate', 'off')} if spam is not None
         else {'found': False, 'default': 'moderate'})
     if limit is not None and not limit.isdigit():
-        _issue(issues, 'warning', f"catchall-limit=\"{limit}\" is not a number, so the default of 50 is used.")
+        _issue(issues, 'warning', f"catchall-limit=\"{limit}\" is not a number, so the default of 100 is used.")
+    elif limit is not None and int(limit) > 500:
+        _issue(issues, 'info', f"catchall-limit={limit} is above the maximum, so 500 a day is used.")
     if spam is not None and spam not in ('strict', 'moderate', 'off'):
         _issue(issues, 'warning', f"catchall-spam=\"{spam}\" is not valid. Use strict, moderate or off.")
 

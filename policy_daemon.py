@@ -11,17 +11,21 @@ import time
 import logging
 from datetime import datetime
 from abuse import is_blocked_domain, is_blocked_target
-from routing import load_config, resolve
+from routing import load_config, resolve, mailbox_hash
 
 # Configuration
 REDIS_HOST = 'localhost'
 REDIS_PORT = 6379
 POLICY_PORT = 10032
 
-# Global limits
-DEST_DAILY_LIMIT = 200       # Total emails/day to gmail.com, outlook.com, etc.
+# Limits
+DOMAIN_DEFAULT_LIMIT = 100   # emails/day per source domain when it sets no catchall-limit=
+DOMAIN_MAX_LIMIT = 500       # the most a domain may ask for with catchall-limit=
+MAILBOX_DAILY_LIMIT = 500    # emails/day into one destination mailbox, all its domains together
+MAILBOX_HOURLY_LIMIT = 120   # hourly burst into one destination mailbox
+DEST_DAILY_LIMIT = 5000      # emails/day to one mailbox provider (gmail.com, outlook.com, ...), all users
+DEST_HOURLY_LIMIT = 600      # hourly burst to one mailbox provider; protects the server's reputation
 MAX_SIZE_MB = 20            # Largest message accepted; matches Postfix message_size_limit
-DEST_HOURLY_LIMIT = 50      # Hourly burst limit per destination domain
 DISPOSABLE_DOMAINS = {'vr67rtyve56r4yerytv.shop'}
 
 # Setup logging
@@ -37,7 +41,7 @@ def get_dns_config(domain):
     """Parse catchall-* TXT records from DNS"""
     config = {
         'forward': None,
-        'limit': 50,
+        'limit': DOMAIN_DEFAULT_LIMIT,
         'spam': 'moderate',
         'size': MAX_SIZE_MB,
     }
@@ -51,7 +55,7 @@ def get_dns_config(domain):
                 config['forward'] = txt.split('=', 1)[1]
             elif txt.startswith('catchall-limit='):
                 try:
-                    config['limit'] = int(txt.split('=', 1)[1])
+                    config['limit'] = max(1, min(int(txt.split('=', 1)[1]), DOMAIN_MAX_LIMIT))
                 except:
                     pass
             elif txt.startswith('catchall-size='):
@@ -92,13 +96,24 @@ def check_rate_limit(domain, limit_per_day):
 
     return True, "ok"
 
-def check_destination_limit(dest_domain):
+def check_destination_limit(target):
     """
-    Check per-destination rate limits to prevent flooding one provider.
+    Limits on the receiving side: one destination mailbox (so nobody can be
+    flooded through many domains) and one mailbox provider as a whole (so a
+    burst cannot hurt the server's sending reputation).
     Returns: (ok: bool, reason: str)
     """
     today = datetime.now().strftime('%Y-%m-%d')
     hour = datetime.now().strftime('%Y-%m-%d-%H')
+    dest_domain = target.rsplit('@', 1)[1].lower()
+
+    mbox = mailbox_hash(target)
+    mbox_day_key = f"limit:mbox:{mbox}:{today}"
+    mbox_hour_key = f"limit:mbox:{mbox}:hour:{hour}"
+    if int(r.get(mbox_day_key) or 0) >= MAILBOX_DAILY_LIMIT:
+        return False, f"Daily limit for this mailbox ({MAILBOX_DAILY_LIMIT}) reached"
+    if int(r.get(mbox_hour_key) or 0) >= MAILBOX_HOURLY_LIMIT:
+        return False, f"Hourly limit for this mailbox ({MAILBOX_HOURLY_LIMIT}) reached"
 
     # Daily limit per destination domain (e.g. gmail.com)
     dest_day_key = f"limit:dest:{dest_domain}:{today}"
@@ -114,6 +129,10 @@ def check_destination_limit(dest_domain):
 
     # Increment counters
     pipe = r.pipeline()
+    pipe.incr(mbox_day_key)
+    pipe.expire(mbox_day_key, 86400)
+    pipe.incr(mbox_hour_key)
+    pipe.expire(mbox_hour_key, 3600)
     pipe.incr(dest_day_key)
     pipe.expire(dest_day_key, 86400)
     pipe.incr(dest_hour_key)
@@ -173,6 +192,7 @@ async def process_request(req):
 
     # Per-address rules from DNS: refuse blocked / unlisted addresses before
     # any content is accepted, and apply the abuse list to routed destinations
+    target = config['forward']
     try:
         rules = load_config(domain)
         if not rules.lookup_failed and rules.forward:
@@ -201,13 +221,12 @@ async def process_request(req):
             logging.info(f"Minute limit exceeded for {domain}")
             return "action=451 4.7.1 Too many emails per minute\n\n"
 
-    # Check destination rate limits (prevent one Gmail addr getting flooded)
-    forward_to = config.get('forward', '')
-    if forward_to and '@' in forward_to:
-        dest_domain = forward_to.split('@')[1].lower()
-        dest_ok, dest_reason = check_destination_limit(dest_domain)
+    # Destination limits: the mailbox this address actually goes to (after
+    # routing rules) and its provider
+    if target and '@' in target:
+        dest_ok, dest_reason = check_destination_limit(target)
         if not dest_ok:
-            logging.warning(f"Destination limit for {dest_domain}: {dest_reason}")
+            logging.warning(f"Destination limit for {domain}: {dest_reason}")
             return f"action=451 4.7.1 {dest_reason}\n\n"
 
     # Check size

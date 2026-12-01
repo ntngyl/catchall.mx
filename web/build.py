@@ -633,7 +633,7 @@ OURS = {
     'Setup': '1 MX record and 1 TXT record',
     'DNS provider': 'Any',
     'Where settings live': 'In your own DNS, as TXT records. That means the destination address is publicly visible in DNS.',
-    'Confirmation': 'Each destination mailbox confirms once by email',
+    'Confirmation': 'A mailbox confirms once by email; later domains start straight away',
     'Mail and logs': 'Mail is not kept after delivery. Mail for an unconfirmed mailbox waits up to 24 hours. Logs are kept 7 days at most.',
     'Source code': 'Open source (MIT)',
     'Extras': 'Block and allow lists, optional DKIM signing as your domain, record builder',
@@ -829,7 +829,7 @@ Facts on this page were last reviewed on {CHECKED}.
 3. Add a TXT record on the domain itself (host `@`): value `catchall-forward=you@example.com`, using the inbox that should receive the mail.
 4. Open {SITE}/ and check the domain. When both records are found, a button sends a confirmation email to that inbox. Click the link in it. Forwarding starts immediately.
 
-The confirmation exists so that nobody can point a domain at someone else's mailbox. Each destination mailbox confirms once per domain. The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
+The confirmation exists so that nobody can point a domain at someone else's mailbox. A mailbox confirms once: after it has confirmed one domain, further domains pointing at it start immediately and the mailbox receives a notice with a Block link (at most 10 such domains per mailbox per day; beyond that, normal confirmation). The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
 
 To stop using the service, delete the two records. There is no account to close.
 
@@ -843,7 +843,7 @@ Every setting is a TXT record on the domain itself.
 | `catchall-route=sales:team@example.com` | Send one address to a different mailbox. `*` works as a wildcard, for example `shop-*:orders@example.com`. Up to 25 routes. |
 | `catchall-block=old,promo-*` | Refuse mail to these addresses. Senders get a "550 address not accepted" reply. |
 | `catchall-only=hello,billing` | Accept only the listed addresses and refuse all others. |
-| `catchall-limit=200` | Emails forwarded per day for the domain. Default 50. |
+| `catchall-limit=200` | Emails forwarded per day for the domain. Default 100, maximum 500. |
 | `catchall-spam=strict` | Spam filtering level: `strict`, `moderate` (default) or `off`. |
 | `catchall-size=5` | Lower the largest accepted message, in MB. Default and maximum 20. |
 

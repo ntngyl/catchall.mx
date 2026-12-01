@@ -233,7 +233,13 @@ def main():
             sys.exit(0)
 
     # Forward only to a destination that confirmed it wants this domain's mail
+    qname = queue_name(domain, forward_to, cfg.forward)
     if not (is_verified(domain) and has_consent(domain, forward_to, cfg.forward)):
+        # A mailbox that confirmed another domain before starts at once and gets a notice
+        from verification import approve_trusted
+        if approve_trusted(domain, forward_to, qname):
+            log(f"Destination for {domain} is a trusted mailbox - approved, forwarding")
+            forward_email_now(domain, forward_to, email_content)
         log(f"Destination for {domain} not confirmed yet - queueing email")
         queue_email_and_verify(domain, forward_to, email_content,
                                queue_name(domain, forward_to, cfg.forward))
