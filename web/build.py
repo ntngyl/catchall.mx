@@ -19,7 +19,7 @@ from datetime import date
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://catchall.mx'
 MX_HOST = 'mail.catchall.mx'
-CSS_VERSION = "7"
+CSS_VERSION = "8"
 esc = html.escape
 
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' "

@@ -188,6 +188,9 @@ footer a { text-decoration: none; } footer a:hover { color: var(--ink); }
 .prose pre { background: var(--wash); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.55 var(--mono); }
 .prose pre code { font-size: inherit; }
 .prose table { margin: 8px 0 8px; }
+.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-scroll table { min-width: 760px; font-size: 14px; }
+.prose .sources { font-size: 14px; color: var(--soft); }
 .prose .tip { margin: 24px 0; }
 .prose .next { margin-top: 48px; padding: 20px 22px; border: 1px solid var(--line); border-radius: 10px; }
 .prose .next b { display: block; margin-bottom: 4px; }
