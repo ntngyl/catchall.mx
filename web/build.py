@@ -12,13 +12,14 @@ own help pages in November 2026.
 import html
 import json
 import os
+import shutil
 import re
 from datetime import date
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://catchall.mx'
 MX_HOST = 'mail.catchall.mx'
-CSS_VERSION = "6"
+CSS_VERSION = "7"
 esc = html.escape
 
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' "
@@ -773,7 +774,7 @@ def build_guides():
 SECTIONS = {'blog': ('Blog', '/blog/'), 'guides': ('Setup guides', '/guides/')}
 
 
-def load_articles(section):
+def load_articles(section, drafts=False):
     folder = os.path.join(ROOT, 'content', section)
     out = []
     for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
@@ -783,7 +784,7 @@ def load_articles(section):
         meta_txt, body = text.split('\n---\n', 1)
         meta = dict(line.split(':', 1) for line in meta_txt.strip().splitlines())
         meta = {k.strip(): v.strip() for k, v in meta.items()}
-        if meta.get('draft') == 'yes':
+        if (meta.get('draft') == 'yes') != drafts:
             continue
         meta.setdefault('h1', meta['title'])
         meta.setdefault('updated', meta['published'])
@@ -797,9 +798,9 @@ def nice_date(iso):
     return f'{d.day} {d.strftime("%B %Y")}'
 
 
-def build_article(a):
+def build_article(a, draft=False):
     label, home = SECTIONS[a['section']]
-    path = f'{a["section"]}/{a["slug"]}'
+    path = f'drafts/{a["section"]}-{a["slug"]}' if draft else f'{a["section"]}/{a["slug"]}'
     when = f'<time datetime="{a["published"]}">{nice_date(a["published"])}</time>'
     if a['updated'] != a['published']:
         when += f' · updated <time datetime="{a["updated"]}">{nice_date(a["updated"])}</time>'
@@ -819,13 +820,21 @@ def build_article(a):
            'author': {'@type': 'Organization', 'name': 'catchall.mx', 'url': SITE + '/'},
            'publisher': {'@type': 'Organization', 'name': 'catchall.mx', 'url': SITE + '/'}},
           crumbs_ld([('catchall.mx', '/'), (label, home), (re.sub(r'<[^>]+>', '', a['h1']), f'/{path}/')])]
-    page(path, a['title'], a['description'], body, a['section'], ld=ld)
+    if draft:   # review copy: unlisted, noindex, clearly marked
+        body = body.replace('<section class="post-head"><div class="wrap">',
+                            '<section class="post-head"><div class="wrap"><p class="draft-note">Draft for review. Not published, not in the sitemap, not indexed.</p>', 1)
+    page(path, a['title'], a['description'], body, a['section'], ld=ld, index=not draft)
 
 
 def build_articles():
     posts = load_articles('blog')
     for a in posts + load_articles('guides'):
         build_article(a)
+    if os.path.isdir(os.path.join(ROOT, 'drafts')):
+        shutil.rmtree(os.path.join(ROOT, 'drafts'))     # a published or deleted draft leaves no old copy
+    for section in SECTIONS:
+        for a in load_articles(section, drafts=True):
+            build_article(a, draft=True)
     items = ''.join(f'<li><a href="/blog/{a["slug"]}/">{a["h1"]}</a><p>{a["description"]}</p>'
                     f'<time datetime="{a["published"]}">{nice_date(a["published"])}</time></li>' for a in posts)
     body = head([('catchall.mx', '/')], 'Blog',
@@ -863,7 +872,7 @@ OURS = {
     'Account': 'None. Nothing to sign up for.',
     'Domains': 'No limit',
     'Addresses': 'Every address at the domain (catch-all), plus up to 25 single-address routes',
-    'Volume': '50 emails a day per domain by default; change it with a DNS record. While the service is small there is also a shared hourly cap per mailbox provider.',
+    'Volume': '100 emails a day per domain by default, up to 500 with a DNS record. While the service is small there is also a shared hourly cap per mailbox provider.',
     'Message size': '20 MB',
     'Send as your domain': 'No. Forwarding only.',
     'Setup': '1 MX record and 1 TXT record',
@@ -897,7 +906,7 @@ RIVALS = [
              'Support': 'Email and chat support; 99% uptime guarantee on the free plan',
          },
          them=['You want to send mail as your domain, not only receive it.',
-               'You need attachments over 20 MB, more than 50 emails a day without touching DNS, or a delivery log to look at.',
+               'You need attachments over 20 MB, more than 100 emails a day without touching DNS, or a delivery log to look at.',
                'You want an API, webhooks, or support you can write to.',
                'You would rather not have your destination address visible in DNS.'],
          us=['You have several domains and do not want to pay to forward more than one.',
@@ -1293,23 +1302,24 @@ WEBHOOK_PAYLOAD = '''{
   "received_at": 1796134091
 }'''
 
-WEBHOOK_PY = '''import hashlib, hmac, json, time
+WEBHOOK_PY = '''import hashlib, hmac, json, os, time
 from flask import Flask, request, abort
 
 app = Flask(__name__)
-SECRET = "whsec_..."   # from the verification request; keep it out of your code repo
+SECRET = os.environ.get("CATCHALL_SECRET", "")
 
 @app.post("/inbound-mail")
 def inbound():
-    data = request.get_json()
+    raw = request.get_data()
+    data = json.loads(raw)
     if data.get("type") == "url_verification":
-        # Store data["secret"] somewhere safe, then answer with the challenge
+        if not SECRET:
+            print("catchall.mx signing secret:", data["secret"])   # copy it into CATCHALL_SECRET once
         return {"challenge": data["challenge"]}
 
-    sig = dict(p.split("=", 1) for p in request.headers["X-Catchall-Signature"].split(","))
-    signed = sig["t"].encode() + b"." + request.get_data()
-    expected = hmac.new(SECRET.encode(), signed, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, sig["v1"]) or abs(time.time() - int(sig["t"])) > 300:
+    sig = dict(p.split("=", 1) for p in request.headers.get("X-Catchall-Signature", "").split(",") if "=" in p)
+    expected = hmac.new(SECRET.encode(), sig.get("t", "").encode() + b"." + raw, hashlib.sha256).hexdigest()
+    if not SECRET or not hmac.compare_digest(expected, sig.get("v1", "")) or abs(time.time() - int(sig.get("t", 0))) > 300:
         abort(401)
 
     print(data["recipient"], data["subject"])   # your code here
@@ -1319,16 +1329,21 @@ WEBHOOK_JS = '''import crypto from "node:crypto";
 import express from "express";
 
 const app = express();
-const SECRET = process.env.CATCHALL_SECRET;   // from the verification request
+const SECRET = process.env.CATCHALL_SECRET || "";
 
-app.post("/inbound-mail", express.raw({ type: "application/json", limit: "40mb" }), (req, res) =&gt; {
+app.post("/inbound-mail", express.raw({ type: "application/json", limit: "40mb" }), (req, res) => {
   const data = JSON.parse(req.body);
-  if (data.type === "url_verification") return res.json({ challenge: data.challenge });
+  if (data.type === "url_verification") {
+    if (!SECRET) console.log("catchall.mx signing secret:", data.secret);   // copy it into CATCHALL_SECRET once
+    return res.json({ challenge: data.challenge });
+  }
 
-  const sig = Object.fromEntries(req.get("X-Catchall-Signature").split(",").map((p) =&gt; p.split("=")));
+  const sig = Object.fromEntries((req.get("X-Catchall-Signature") || "").split(",").map((p) => p.split("=")));
   const expected = crypto.createHmac("sha256", SECRET).update(`${sig.t}.`).update(req.body).digest("hex");
-  const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;
-  if (!fresh || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1))) return res.sendStatus(401);
+  const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) < 300;
+  const same = sig.v1 && sig.v1.length === expected.length &&
+               crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1));
+  if (!SECRET || !fresh || !same) return res.sendStatus(401);
 
   console.log(data.recipient, data.subject);   // your code here
   res.sendStatus(204);
@@ -1356,7 +1371,7 @@ def build_webhook_docs():
                 <p>A POST with <code>X-Catchall-Event: url_verification</code> and this body:</p>
                 <pre><code>{"type": "url_verification", "domain": "yourdomain.com",
  "challenge": "q3Vf...", "secret": "whsec_...", "docs": "https://catchall.mx/docs/webhooks/"}</code></pre>
-                <p>Answer HTTP 200 with a body that contains the <code>challenge</code> value, for example <code>{"challenge": "q3Vf..."}</code>. Save the <code>secret</code>: it signs every delivery and is only ever sent to your endpoint. Verification lasts 30 days and renews with every delivery your endpoint accepts.</p>''',
+                <p>Answer HTTP 200 with a body that contains the <code>challenge</code> value, for example <code>{"challenge": "q3Vf..."}</code>. Copy the <code>secret</code> into your app's configuration once: it signs every delivery and never changes for this domain and URL. After that, ignore the <code>secret</code> field of any later verification request, since anyone can send your public endpoint a request that looks like one. Verification lasts 30 days and renews with every delivery your endpoint accepts.</p>''',
                 'Proves the endpoint wants this domain\'s mail.')
     body += sec('Each email', f'''
                 <p>A POST with <code>Content-Type: application/json</code>, <code>X-Catchall-Event: email.received</code>, <code>X-Catchall-Delivery</code> (the <code>id</code>, the same on retries) and <code>X-Catchall-Signature</code>.</p>
@@ -1370,9 +1385,9 @@ def build_webhook_docs():
     body += sec('Check the signature', f'''
                 <p><code>X-Catchall-Signature: t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, where <code>v1</code> is HMAC-SHA256 of <code>"&lt;t&gt;." + raw request body</code> with your secret. Compute it over the raw bytes, before parsing the JSON, and reject old timestamps.</p>
                 <h3>Python (Flask)</h3>
-                <pre><code>{WEBHOOK_PY.replace('<', '&lt;').replace('>', '&gt;')}</code></pre>
+                <pre><code>{esc(WEBHOOK_PY)}</code></pre>
                 <h3>Node.js (Express)</h3>
-                <pre><code>{WEBHOOK_JS}</code></pre>''')
+                <pre><code>{esc(WEBHOOK_JS)}</code></pre>''')
     body += sec('Delivery and retries', '''
                 <ul>
                     <li>Any 2xx answer counts as delivered. Anything else, a timeout (15 seconds) or a connection error, and the email is retried: after a few minutes, then less often, for up to 5 days. The sender gets a bounce only if every retry fails.</li>

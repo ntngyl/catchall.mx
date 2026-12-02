@@ -42,7 +42,7 @@ Optional DKIM: publishing one TXT record at `catchall._domainkey.<domain>` (the 
 - **Account:** None. Nothing to sign up for.
 - **Domains:** No limit
 - **Addresses:** Every address at the domain (catch-all), plus up to 25 single-address routes
-- **Volume:** 50 emails a day per domain by default; change it with a DNS record. While the service is small there is also a shared hourly cap per mailbox provider.
+- **Volume:** 100 emails a day per domain by default, up to 500 with a DNS record. While the service is small there is also a shared hourly cap per mailbox provider.
 - **Message size:** 20 MB
 - **Send as your domain:** No. Forwarding only.
 - **Setup:** 1 MX record and 1 TXT record
@@ -79,7 +79,7 @@ ImprovMX is a polished, long-running forwarder with a dashboard, an API and paid
 
 ImprovMX is the better choice if:
 - You want to send mail as your domain, not only receive it.
-- You need attachments over 20 MB, more than 50 emails a day without touching DNS, or a delivery log to look at.
+- You need attachments over 20 MB, more than 100 emails a day without touching DNS, or a delivery log to look at.
 - You want an API, webhooks, or support you can write to.
 - You would rather not have your destination address visible in DNS.
 

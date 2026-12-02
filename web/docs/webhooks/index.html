@@ -16,7 +16,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
-    <link rel="stylesheet" href="/site.css?v=6">
+    <link rel="stylesheet" href="/site.css?v=7">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a limit?", "acceptedAnswer": {"@type": "Answer", "text": "The same as forwarding: 100 emails a day per domain by default, up to 500 with a catchall-limit record."}}, {"@type": "Question", "name": "Can different addresses go to different webhooks?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add catchall-route=orders:https://yourapp.com/orders (comma-separate several, * works as a wildcard). Mail for a routed address goes only to its own webhook; every other address follows catchall-webhook or catchall-forward. Each URL answers its own challenge and gets its own secret."}}, {"@type": "Question", "name": "How do I change the URL?", "acceptedAnswer": {"@type": "Answer", "text": "Change the TXT record. A new URL gets its own challenge and its own secret."}}, {"@type": "Question", "name": "Can I reply to the emails?", "acceptedAnswer": {"@type": "Answer", "text": "This only receives. Reply from your own mail system to the address in from or reply_to."}}]}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Webhooks", "item": "https://catchall.mx/docs/webhooks/"}]}</script>
 </head>
@@ -54,7 +54,7 @@
                 <p>A POST with <code>X-Catchall-Event: url_verification</code> and this body:</p>
                 <pre><code>{"type": "url_verification", "domain": "yourdomain.com",
  "challenge": "q3Vf...", "secret": "whsec_...", "docs": "https://catchall.mx/docs/webhooks/"}</code></pre>
-                <p>Answer HTTP 200 with a body that contains the <code>challenge</code> value, for example <code>{"challenge": "q3Vf..."}</code>. Save the <code>secret</code>: it signs every delivery and is only ever sent to your endpoint. Verification lasts 30 days and renews with every delivery your endpoint accepts.</p>
+                <p>Answer HTTP 200 with a body that contains the <code>challenge</code> value, for example <code>{"challenge": "q3Vf..."}</code>. Copy the <code>secret</code> into your app's configuration once: it signs every delivery and never changes for this domain and URL. After that, ignore the <code>secret</code> field of any later verification request, since anyone can send your public endpoint a request that looks like one. Verification lasts 30 days and renews with every delivery your endpoint accepts.</p>
             </div>
         </div></section>        <section class="sec"><div class="wrap">
             <h2>Each email<small>The payload.</small></h2>
@@ -99,42 +99,48 @@
 
                 <p><code>X-Catchall-Signature: t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, where <code>v1</code> is HMAC-SHA256 of <code>"&lt;t&gt;." + raw request body</code> with your secret. Compute it over the raw bytes, before parsing the JSON, and reject old timestamps.</p>
                 <h3>Python (Flask)</h3>
-                <pre><code>import hashlib, hmac, json, time
+                <pre><code>import hashlib, hmac, json, os, time
 from flask import Flask, request, abort
 
 app = Flask(__name__)
-SECRET = "whsec_..."   # from the verification request; keep it out of your code repo
+SECRET = os.environ.get(&quot;CATCHALL_SECRET&quot;, &quot;&quot;)
 
-@app.post("/inbound-mail")
+@app.post(&quot;/inbound-mail&quot;)
 def inbound():
-    data = request.get_json()
-    if data.get("type") == "url_verification":
-        # Store data["secret"] somewhere safe, then answer with the challenge
-        return {"challenge": data["challenge"]}
+    raw = request.get_data()
+    data = json.loads(raw)
+    if data.get(&quot;type&quot;) == &quot;url_verification&quot;:
+        if not SECRET:
+            print(&quot;catchall.mx signing secret:&quot;, data[&quot;secret&quot;])   # copy it into CATCHALL_SECRET once
+        return {&quot;challenge&quot;: data[&quot;challenge&quot;]}
 
-    sig = dict(p.split("=", 1) for p in request.headers["X-Catchall-Signature"].split(","))
-    signed = sig["t"].encode() + b"." + request.get_data()
-    expected = hmac.new(SECRET.encode(), signed, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, sig["v1"]) or abs(time.time() - int(sig["t"])) &gt; 300:
+    sig = dict(p.split(&quot;=&quot;, 1) for p in request.headers.get(&quot;X-Catchall-Signature&quot;, &quot;&quot;).split(&quot;,&quot;) if &quot;=&quot; in p)
+    expected = hmac.new(SECRET.encode(), sig.get(&quot;t&quot;, &quot;&quot;).encode() + b&quot;.&quot; + raw, hashlib.sha256).hexdigest()
+    if not SECRET or not hmac.compare_digest(expected, sig.get(&quot;v1&quot;, &quot;&quot;)) or abs(time.time() - int(sig.get(&quot;t&quot;, 0))) &gt; 300:
         abort(401)
 
-    print(data["recipient"], data["subject"])   # your code here
-    return "", 204</code></pre>
+    print(data[&quot;recipient&quot;], data[&quot;subject&quot;])   # your code here
+    return &quot;&quot;, 204</code></pre>
                 <h3>Node.js (Express)</h3>
-                <pre><code>import crypto from "node:crypto";
-import express from "express";
+                <pre><code>import crypto from &quot;node:crypto&quot;;
+import express from &quot;express&quot;;
 
 const app = express();
-const SECRET = process.env.CATCHALL_SECRET;   // from the verification request
+const SECRET = process.env.CATCHALL_SECRET || &quot;&quot;;
 
-app.post("/inbound-mail", express.raw({ type: "application/json", limit: "40mb" }), (req, res) =&gt; {
+app.post(&quot;/inbound-mail&quot;, express.raw({ type: &quot;application/json&quot;, limit: &quot;40mb&quot; }), (req, res) =&gt; {
   const data = JSON.parse(req.body);
-  if (data.type === "url_verification") return res.json({ challenge: data.challenge });
+  if (data.type === &quot;url_verification&quot;) {
+    if (!SECRET) console.log(&quot;catchall.mx signing secret:&quot;, data.secret);   // copy it into CATCHALL_SECRET once
+    return res.json({ challenge: data.challenge });
+  }
 
-  const sig = Object.fromEntries(req.get("X-Catchall-Signature").split(",").map((p) =&gt; p.split("=")));
-  const expected = crypto.createHmac("sha256", SECRET).update(`${sig.t}.`).update(req.body).digest("hex");
+  const sig = Object.fromEntries((req.get(&quot;X-Catchall-Signature&quot;) || &quot;&quot;).split(&quot;,&quot;).map((p) =&gt; p.split(&quot;=&quot;)));
+  const expected = crypto.createHmac(&quot;sha256&quot;, SECRET).update(`${sig.t}.`).update(req.body).digest(&quot;hex&quot;);
   const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;
-  if (!fresh || !crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1))) return res.sendStatus(401);
+  const same = sig.v1 &amp;&amp; sig.v1.length === expected.length &amp;&amp;
+               crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1));
+  if (!SECRET || !fresh || !same) return res.sendStatus(401);
 
   console.log(data.recipient, data.subject);   // your code here
   res.sendStatus(204);
@@ -184,6 +190,6 @@ app.listen(3000);</code></pre>
             </nav>
         </div>
     </footer>
-    <script src="/tools.js?v=6" defer></script>
+    <script src="/tools.js?v=7" defer></script>
 </body>
 </html>

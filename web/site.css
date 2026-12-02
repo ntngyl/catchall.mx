@@ -176,6 +176,7 @@ footer a { text-decoration: none; } footer a:hover { color: var(--ink); }
 /* articles: blog posts and long guides, one readable column */
 .post .wrap, .post-head .wrap { max-width: 780px; }
 .post-head { padding: 56px 0 8px; }
+.draft-note { display: inline-block; margin-bottom: 14px; padding: 4px 10px; border: 1px solid var(--warn); border-radius: 6px; color: var(--warn); font-size: 13px; font-weight: 600; }
 .post-head .meta { margin-top: 18px; font-size: 14px; color: var(--faint); }
 .post { padding: 28px 0 64px; }
 .prose > * + * { margin-top: 16px; }
