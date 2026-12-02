@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>@NAME@</title>
+<meta name="robots" content="noindex">
+<style>
+:root { --bg: #fff; --ink: #0a0a0a; --soft: #5c6068; --line: #e7e8eb; --wash: #f6f6f7; --accent: #2b59ff; --good: #0f7a3d; --bad: #c4281c; --warn: #96600a;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+@media (prefers-color-scheme: dark) { :root { --bg: #0b0b0d; --ink: #f4f4f5; --soft: #a3a7b0; --line: #24252a; --wash: #141417; --accent: #7d9bff; --good: #5fd08c; --bad: #ff8b80; --warn: #e6b45c; } }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 48px 16px 64px; }
+h1 { font-size: 30px; letter-spacing: -.02em; } h2 { font-size: 19px; margin: 36px 0 10px; }
+p { margin-top: 8px; } .soft { color: var(--soft); font-size: 14.5px; }
+code, .mono { font-family: var(--mono); font-size: 14px; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14.5px; }
+th, td { text-align: left; padding: 9px 10px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 500; color: var(--soft); font-size: 13px; }
+td code { word-break: break-all; }
+form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+input { flex: 1 1 220px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; }
+button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+#out { margin-top: 16px; }
+.item { padding: 8px 12px; border-left: 3px solid var(--line); background: var(--wash); border-radius: 0 6px 6px 0; margin-top: 8px; font-size: 15px; }
+.item.success { border-color: var(--good); } .item.error { border-color: var(--bad); } .item.warning, .item.info { border-color: var(--warn); }
+.item .fix { display: block; color: var(--soft); font-size: 14px; margin-top: 2px; }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); }
+</style>
+</head>
+<body>
+<main>
+    <h1>@NAME@</h1>
+    <p>This server forwards email for domains whose DNS points here: every address at the domain, to one inbox.
+       It runs <a href="https://github.com/ntngyl/catchall.mx">catchall</a>, open-source software, and is configured entirely with DNS records.</p>
+
+    <h2>Set up a domain</h2>
+    <p>Add two records on the domain itself (host <code>@</code>), and remove its other MX records:</p>
+    <table>
+        <tr><th>Type</th><th>Value</th></tr>
+        <tr><td>MX</td><td><code>@MAIL_HOST@</code>, priority 10</td></tr>
+        <tr><td>TXT</td><td><code>catchall-forward=you@example.com</code> (the inbox that should receive the mail)</td></tr>
+    </table>
+    <p class="soft">The inbox confirms once with a link we email it. Optional rules (send single addresses elsewhere, block addresses,
+       webhooks, daily limit) use more TXT records; they work as described in the
+       <a href="https://catchall.mx/docs/webhooks/">catchall.mx documentation</a>.</p>
+
+    <h2>Check a domain</h2>
+    <form id="f"><input id="d" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Domain"><button id="b">Check</button></form>
+    <div id="out"></div>
+
+    <footer class="soft">Status: <a href="/status.json">/status.json</a>. Problems or abuse: <a href="mailto:postmaster@@SERVICE_DOMAIN@">postmaster@@SERVICE_DOMAIN@</a>.</footer>
+</main>
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+    const item = (level, text, fix) => `<div class="item ${level}">${text}${fix ? `<span class="fix">${esc(fix)}</span>` : ''}</div>`;
+    async function check(e) {
+        e.preventDefault();
+        const domain = $('d').value.trim();
+        if (!domain) return;
+        $('b').disabled = true; $('out').innerHTML = item('info', 'Checking…');
+        try {
+            const d = await (await fetch('/api/check-dns?domain=' + encodeURIComponent(domain))).json();
+            if (d.error) { $('out').innerHTML = item('error', esc(d.error)); return; }
+            let h = (d.issues || []).map((i) => item(i.level || 'warning', esc(i.text), i.fix)).join('');
+            h += item(d.status === 'ready' ? 'success' : 'warning', esc(d.message));
+            const waiting = (d.targets || []).filter((t) => !t.confirmed);
+            if (d.status === 'ready' && waiting.length) {
+                h += `<p>Last step: ${waiting.map((t) => `<span class="mono">${esc(t.address)}</span>`).join(', ')} must confirm.</p>` +
+                     `<form id="cf"><button id="cb">Send confirmation email</button></form><div id="co"></div>`;
+            }
+            $('out').innerHTML = h;
+            const cf = $('cf');
+            if (cf) cf.onsubmit = async (ev) => {
+                ev.preventDefault(); $('cb').disabled = true;
+                try {
+                    const r = await (await fetch('/api/confirm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({domain: d.domain})})).json();
+                    $('co').innerHTML = r.error ? item('error', esc(r.error))
+                        : r.results.map((x) => item(x.state === 'sent' ? 'success' : 'info', `${esc(x.address)}: ${esc(x.state)}`)).join('');
+                } catch (err) { $('co').innerHTML = item('error', 'The request did not go through. Try again.'); }
+                finally { $('cb').disabled = false; }
+            };
+        } catch (err) {
+            $('out').innerHTML = item('error', 'The check did not go through. Try again in a moment.');
+        } finally { $('b').disabled = false; }
+    }
+    $('f').addEventListener('submit', check);
+})();
+</script>
+</body>
+</html>

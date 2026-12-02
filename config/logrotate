@@ -4,7 +4,6 @@
 	rotate 7
 	maxage 7
 	missingok
-	notifempty
 	compress
 	delaycompress
 	copytruncate

@@ -1,0 +1,15 @@
+[DEFAULT]
+bantime = 3600
+maxretry = 5
+findtime = 600
+destemail = @ADMIN_EMAIL@
+action = %(action_)s
+
+[sshd]
+enabled = true
+
+[postfix]
+enabled = true
+port = smtp,submission
+logpath = /var/log/mail.log
+backend = auto
