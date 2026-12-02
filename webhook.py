@@ -34,6 +34,7 @@ from email.utils import getaddresses, parseaddr
 from urllib.parse import urlsplit
 
 import redis
+import settings
 
 r = redis.Redis(decode_responses=True)
 
@@ -41,7 +42,7 @@ KEY_FILE = '/etc/catchall/webhook.key'
 VERIFIED_TTL = 30 * 86400
 RETRY_VERIFY_AFTER = 300           # a failed challenge is tried again after 5 minutes
 TIMEOUT = 15
-USER_AGENT = 'catchall.mx-webhook/1 (+https://catchall.mx/docs/webhooks/)'
+USER_AGENT = f'catchall.mx-webhook/1 (+{settings.WEB_URL}/docs/webhooks/)'
 MAX_RESPONSE = 4096
 
 
@@ -70,8 +71,8 @@ def check_url(url):
         raise WebhookError('Use a host name in the webhook URL, not an IP address.')
     except ValueError:
         pass
-    if host == 'catchall.mx' or host.endswith('.catchall.mx'):
-        raise WebhookError('The webhook URL cannot point at catchall.mx.')
+    if settings.is_ours(host):
+        raise WebhookError(f'The webhook URL cannot point at {settings.SERVICE_DOMAIN}.')
     path = (p.path or '/') + (f'?{p.query}' if p.query else '')
     return host, path
 

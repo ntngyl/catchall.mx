@@ -7,6 +7,7 @@ import smtplib
 import dns.resolver
 import logging
 from from_rewrite import prepare_for_forward
+import settings
 
 # Outbound SMTP must leave over IPv4: SPF for catchall.mx lists only the IPv4
 # address and the IPv6 address has no PTR. Binding to an IPv4 wildcard makes
@@ -50,18 +51,18 @@ def forward_email(email_content, forward_to, sender, domain):
             logging.info(f"Forwarding queued email to {forward_to} via {mx_host}")
             
             server = smtplib.SMTP(mx_host, 25, timeout=30, source_address=IPV4_ONLY)
-            server.ehlo('mail.catchall.mx')
+            server.ehlo(settings.MAIL_HOST)
             
             # Try STARTTLS if available
             try:
                 server.starttls()
-                server.ehlo('mail.catchall.mx')
+                server.ehlo(settings.MAIL_HOST)
             except:
                 pass
             
             # Send the email
             server.sendmail(
-                f"forwarded@catchall.mx",
+                settings.FORWARD_FROM,
                 [forward_to],
                 email_content
             )

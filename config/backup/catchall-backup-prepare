@@ -38,6 +38,8 @@ cp /var/lib/redis/dump.rdb "$WORK/redis-dump.rdb"
 PATHS=(
     etc/catchall                 # webhook master key, stats sign-in, other service secrets
     opt/catchall/dkim_keys       # per-domain DKIM private keys
+    var/lib/rspamd/dkim          # catchall.mx's own DKIM key (signs confirmation emails, ARC)
+    etc/unbound/unbound.conf.d   # local DNS resolver settings
     etc/postfix etc/postsrsd.secret etc/default/postsrsd
     etc/nginx etc/letsencrypt
     etc/rspamd/local.d etc/rspamd/override.d

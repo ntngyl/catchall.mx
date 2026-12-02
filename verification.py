@@ -16,6 +16,7 @@ import dns.resolver
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 import email.utils
+import settings
 
 logging.basicConfig(
     filename='/var/log/catchall/verification.log',
@@ -33,8 +34,8 @@ r = redis.Redis(decode_responses=True)
 # box's outbound reverse DNS (IPv6 PTR) being in place.
 LOCAL_SMTP_HOST = "localhost"
 LOCAL_SMTP_PORT = 10026  # outbound-only listener (master.cf); port 25 routes everything to catchall-pipe
-FROM_EMAIL = "verify@catchall.mx"
-FROM_NAME = "CatchAll.mx"
+FROM_EMAIL = settings.VERIFY_FROM
+FROM_NAME = "CatchAll.mx" if settings.NAME == "catchall.mx" else settings.NAME
 
 # One mailbox gets at most this many confirmation emails a day, across all
 # domains, so nobody can flood an inbox by pointing many domains at it.
@@ -142,24 +143,24 @@ def send_verification_email(domain, recipient, token, queue_count, key=None):
     """Send verification email via Accumbamail SMTP"""
 
     key = key or domain
-    accept_url = f"https://catchall.mx/verify/{key}?token={token}&action=accept"
-    block_url = f"https://catchall.mx/verify/{key}?token={token}&action=block"
+    accept_url = f"{settings.WEB_URL}/verify/{key}?token={token}&action=accept"
+    block_url = f"{settings.WEB_URL}/verify/{key}?token={token}&action=block"
 
     # Create email message
     msg = MIMEMultipart('alternative')
     msg['Subject'] = f"Confirm email forwarding from {domain}"
     msg['From'] = f"{FROM_NAME} <{FROM_EMAIL}>"
     msg['To'] = recipient
-    msg['Message-ID'] = email.utils.make_msgid(domain='catchall.mx')
+    msg['Message-ID'] = email.utils.make_msgid(domain=settings.SERVICE_DOMAIN)
     msg['Date'] = email.utils.formatdate(localtime=True)
 
     # Wording depends on whether mail is already waiting or the owner asked
     # for the confirmation from the website before any mail arrived.
     if str(queue_count) == "0":
         intro_text = (f"The domain {domain} has been set up to forward its email to your address "
-                      f"({recipient}), and a confirmation was requested on catchall.mx.")
+                      f"({recipient}), and a confirmation was requested on {settings.NAME}.")
         intro_html = (f"The domain <strong>{domain}</strong> has been set up to forward its email to "
-                      f"your address, and a confirmation was requested on catchall.mx:")
+                      f"your address, and a confirmation was requested on {settings.NAME}:")
     else:
         intro_text = (f"Someone sent {queue_count} email(s) to an address at {domain}, which is "
                       f"configured to forward to your email ({recipient}).")
@@ -430,8 +431,8 @@ def request_bulk_confirmation(domains):
 
 def send_bulk_email(recipient, domains, token):
     from html import escape
-    accept_url = f"https://catchall.mx/verify/bulk?token={token}&action=accept"
-    block_url = f"https://catchall.mx/verify/bulk?token={token}&action=block"
+    accept_url = f"{settings.WEB_URL}/verify/bulk?token={token}&action=accept"
+    block_url = f"{settings.WEB_URL}/verify/bulk?token={token}&action=block"
     n = len(domains)
     label = f"{n} domain{'s' if n != 1 else ''}"
 
@@ -439,13 +440,13 @@ def send_bulk_email(recipient, domains, token):
     msg['Subject'] = f"Confirm email forwarding for {label}"
     msg['From'] = f"{FROM_NAME} <{FROM_EMAIL}>"
     msg['To'] = recipient
-    msg['Message-ID'] = email.utils.make_msgid(domain='catchall.mx')
+    msg['Message-ID'] = email.utils.make_msgid(domain=settings.SERVICE_DOMAIN)
     msg['Date'] = email.utils.formatdate(localtime=True)
 
     listing = "\n".join(f"  - {d}" for d in domains)
     text_body = f"""Hi,
 
-A confirmation was requested on catchall.mx for these {label}, which forward
+A confirmation was requested on {settings.NAME} for these {label}, which forward
 their email to you ({recipient}):
 
 {listing}
@@ -459,7 +460,7 @@ BLOCK ALL: {block_url}
 If you don't recognize them, click BLOCK ALL.
 This link works once and expires in 24 hours.
 
-— catchall.mx
+— {settings.NAME}
 """
     rows = "".join(f'<li style="font:14px ui-monospace,Menlo,monospace;padding:3px 0">{escape(d)}</li>' for d in domains)
     html_body = f"""<!DOCTYPE html>
@@ -467,12 +468,12 @@ This link works once and expires in 24 hours.
 <body style="margin:0;padding:24px;background:#f6f6f7;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;color:#0a0a0a">
   <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e7e8eb;border-radius:10px;padding:32px">
     <p style="font-size:20px;font-weight:700;margin:0 0 16px">Confirm forwarding for {label}</p>
-    <p style="font-size:15px;line-height:1.6;margin:0 0 12px">A confirmation was requested on catchall.mx for these domains, which forward their email to <b>{escape(recipient)}</b>:</p>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 12px">A confirmation was requested on {settings.NAME} for these domains, which forward their email to <b>{escape(recipient)}</b>:</p>
     <ul style="margin:0 0 24px;padding-left:20px">{rows}</ul>
     <a href="{accept_url}" style="display:inline-block;background:#0f7a3d;color:#fff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px;margin:0 8px 8px 0">Accept all {n}</a>
     <a href="{block_url}" style="display:inline-block;background:#fff;color:#c4281c;text-decoration:none;font-weight:600;padding:11px 21px;border-radius:8px;border:1px solid #c4281c">Block all</a>
     <p style="font-size:13.5px;line-height:1.6;margin:24px 0 0;color:#5c6068">Accept confirms exactly the domains listed here and nothing else. If you don't recognize them, click Block all.</p>
-    <p style="font-size:12.5px;line-height:1.6;margin:12px 0 0;color:#8b9099">The link works once and expires in 24 hours. catchall.mx, free email forwarding.</p>
+    <p style="font-size:12.5px;line-height:1.6;margin:12px 0 0;color:#8b9099">The link works once and expires in 24 hours. {settings.NAME}, free email forwarding.</p>
   </div>
 </body></html>"""
     msg.attach(MIMEText(text_body, 'plain'))

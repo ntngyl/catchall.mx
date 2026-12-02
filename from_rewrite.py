@@ -25,16 +25,17 @@ from email.header import decode_header, make_header
 
 import dkim
 import redis
+import settings
 
-FWD_ADDR = 'forwarded@catchall.mx'
-SIGN_DOMAIN = b'catchall.mx'
-SIGN_SELECTOR = b'rs1'
+FWD_ADDR = settings.FORWARD_FROM
+SIGN_DOMAIN = settings.SERVICE_DOMAIN.encode()
+SIGN_SELECTOR = settings.DKIM_SELECTOR.encode()
 # One copy of the signing key per account that forwards mail (Postfix pipe
 # runs as nobody, the web API as www-data, cron as root).
 KEY_PATHS = [
-    '/etc/catchall/dkim/rs1.nobody.key',
-    '/etc/catchall/dkim/rs1.www-data.key',
-    '/var/lib/rspamd/dkim/catchall.mx.rs1.key',
+    f'/etc/catchall/dkim/{settings.DKIM_SELECTOR}.nobody.key',
+    f'/etc/catchall/dkim/{settings.DKIM_SELECTOR}.www-data.key',
+    settings.DKIM_KEY,
 ]
 # Per-domain keys created by dkim_manager.py (website DKIM setup)
 USER_KEYS_DIR = '/opt/catchall/dkim_keys'
@@ -230,9 +231,9 @@ def prepare_for_forward(content, domain=''):
                 if dkim.verify(out):
                     log.info(f"From alignment [{domain}]: rewrote From ({from_domain or 'none'}) and signed as {domain}")
                     return out
-                log.warning(f"From alignment [{domain}]: per-domain DKIM record does not verify, using catchall.mx")
+                log.warning(f"From alignment [{domain}]: per-domain DKIM record does not verify, using {settings.SERVICE_DOMAIN}")
             except Exception as e:
-                log.error(f"From alignment [{domain}]: per-domain signing failed {e!r}, using catchall.mx")
+                log.error(f"From alignment [{domain}]: per-domain signing failed {e!r}, using {settings.SERVICE_DOMAIN}")
 
         key = _load_key()
         if not key:
@@ -240,7 +241,7 @@ def prepare_for_forward(content, domain=''):
             return raw
         out = _rewrite_and_sign(fields, body, display, FWD_ADDR, clean_orig,
                                 add_reply_to, SIGN_DOMAIN, SIGN_SELECTOR, key)
-        log.info(f"From alignment [{domain}]: rewrote From ({from_domain or 'none'}) and signed as catchall.mx")
+        log.info(f"From alignment [{domain}]: rewrote From ({from_domain or 'none'}) and signed as {settings.SERVICE_DOMAIN}")
         return out
 
     except Exception as e:

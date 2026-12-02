@@ -14,6 +14,7 @@ from spam_detector import should_block_spam, should_quarantine, validate_sender_
 from abuse import is_abuse_blocked
 from from_rewrite import prepare_for_forward
 from routing import load_config, resolve, has_consent, queue_name, revoke_all_consent, is_blocked as _is_blocked
+import settings
 
 # Postfix pipe(8) treats this exit status as a temporary failure: the message
 # stays in the Postfix queue and is retried instead of being bounced/lost.
@@ -119,24 +120,24 @@ def forward_email_now(domain, forward_to, email_content):
             log(f"Connecting to {mx_host} for {dest_domain}")
 
             server = smtplib.SMTP(mx_host, 25, timeout=30, source_address=IPV4_ONLY)
-            server.ehlo('mail.catchall.mx')
+            server.ehlo(settings.MAIL_HOST)
 
             try:
                 server.starttls()
-                server.ehlo('mail.catchall.mx')
+                server.ehlo(settings.MAIL_HOST)
             except:
                 pass
 
             # Send signed email
             if isinstance(signed_content, bytes):
                 server.sendmail(
-                    f"forwarded@catchall.mx",
+                    settings.FORWARD_FROM,
                     [forward_to],
                     signed_content
                 )
             else:
                 server.sendmail(
-                    f"forwarded@catchall.mx",
+                    settings.FORWARD_FROM,
                     [forward_to],
                     signed_content.encode('utf-8')
                 )
@@ -199,7 +200,7 @@ def main():
     domain = domain.lower()
 
     # Email tester: test-<token>@catchall.mx is analysed, never forwarded or stored
-    if domain == 'catchall.mx':
+    if domain == settings.SERVICE_DOMAIN:
         from mail_tester import token_from_local, handle
         if token_from_local(local):
             extra = dict(a.split('=', 1) for a in sys.argv[2:] if '=' in a)

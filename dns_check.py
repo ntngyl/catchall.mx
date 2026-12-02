@@ -11,8 +11,9 @@ import time
 import dns.exception
 import dns.resolver
 import redis
+import settings
 
-MX_TARGET = 'mail.catchall.mx'
+MX_TARGET = settings.MAIL_HOST
 DOMAIN_RE = re.compile(r'(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}')
 EMAIL_RE = re.compile(r'[^@\s"<>,;]+@((?:[a-z0-9-]+\.)+[a-z0-9-]{2,63})', re.I)
 
@@ -155,7 +156,7 @@ def _check_mx(res, domain, result, issues):
                    f"Remove the other MX records so {MX_TARGET} is the only one.")
         return True
 
-    result['mx_record'] = {'found': False, 'error': 'MX does not point to mail.catchall.mx',
+    result['mx_record'] = {'found': False, 'error': f'MX does not point to {MX_TARGET}',
                            'current': [h[1] for h in hosts]}
     for _, host in hosts:
         if host.startswith(MX_TARGET + '.'):
@@ -166,8 +167,7 @@ def _check_mx(res, domain, result, issues):
                    "\"fully qualified\" option.")
             return True
     for _, host in hosts:
-        if host in ('catchall.mx', 'www.catchall.mx', 'mx.catchall.mx', 'smtp.catchall.mx') \
-                or host.endswith('.catchall.mx'):
+        if settings.is_ours(host):
             _issue(issues, 'error', f"Your MX points to {host}, which is not our mail server.",
                    f"Change the MX value to exactly {MX_TARGET}.")
             return True
@@ -307,8 +307,8 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
         _issue(issues, 'error', "Enter just the domain, for example example.com "
                                 "(no http://, no email address).")
         return result
-    if domain == 'catchall.mx' or domain.endswith('.catchall.mx'):
-        result['message'] = 'Enter your own domain, not catchall.mx.'
+    if settings.is_ours(domain):
+        result['message'] = f'Enter your own domain, not {settings.SERVICE_DOMAIN}.'
         _issue(issues, 'error', "Enter the domain you want to receive mail for.")
         return result
 

@@ -14,6 +14,8 @@ from dkim_manager import generate_dkim_key, verify_dkim_dns, is_dkim_enabled, ge
 from quarantine_manager import get_quarantined_emails, release_email, delete_email, get_email_content
 import logging
 from html import escape as html_escape
+import settings
+HOME_NAME = "CatchAll.mx" if settings.NAME == "catchall.mx" else settings.NAME
 
 logging.basicConfig(
     filename='/var/log/catchall/verification.log',
@@ -59,7 +61,7 @@ def _over_limit(name, per_hour):
 
 def _mx_points_here(domain):
     try:
-        return any(str(mx.exchange).rstrip('.').lower() == 'mail.catchall.mx'
+        return any(str(mx.exchange).rstrip('.').lower() == settings.MAIL_HOST
                    for mx in dns.resolver.resolve(domain, 'MX'))
     except Exception:
         return False
@@ -177,7 +179,7 @@ def api_webhook_verify():
     if _over_limit('webhookverify', 20):
         return jsonify({'error': 'Too many attempts from your connection. Please try again in an hour.'}), 429
     if not _mx_points_here(domain):
-        return jsonify({'error': "Point the domain's MX record to mail.catchall.mx first."}), 400
+        return jsonify({'error': f"Point the domain's MX record to {settings.MAIL_HOST} first."}), 400
     cfg = load_config(domain)
     hooks = cfg.webhooks()
     if not hooks:
@@ -335,7 +337,7 @@ def api_dkim():
         if _over_limit('dkimgen', 10):
             return jsonify({'error': 'Too many new keys from your connection. Please try again in an hour.'}), 429
         if not _mx_points_here(domain):
-            return jsonify({'error': 'Point the domain\'s MX record to mail.catchall.mx first; the key is made after that.'}), 400
+            return jsonify({'error': f"Point the domain's MX record to {settings.MAIL_HOST} first; the key is made after that."}), 400
         ok, info = generate_dkim_key(domain)
 
     matches, problem = False, None
@@ -383,7 +385,7 @@ def dkim_setup():
         <button type="submit">Generate DKIM Key</button>
     </form>
     <p style="margin-top: 30px; color: #666;">
-        <a href="https://catchall.mx">Back to CatchAll.mx</a>
+        <a href="/">Back to """ + HOME_NAME + """</a>
     </p>
 </body>
 </html>
@@ -395,7 +397,7 @@ def dkim_setup():
         if _over_limit('dkimgen', 10):
             success, result = False, 'Too many new keys from your connection. Please try again in an hour.'
         elif not _mx_points_here(domain):
-            success, result = False, "Point the domain's MX record to mail.catchall.mx first; the key is made after that."
+            success, result = False, f"Point the domain's MX record to {settings.MAIL_HOST} first; the key is made after that."
         else:
             success, result = generate_dkim_key(domain)
 
@@ -488,7 +490,7 @@ def dkim_setup():
     <a href="/dkim/verify?domain={domain}" class="verify-btn">Verify DKIM</a>
 
     <p style="margin-top: 30px; color: #666;">
-        <a href="https://catchall.mx">Back to CatchAll.mx</a>
+        <a href="/">Back to {HOME_NAME}</a>
     </p>
 
     <script>
@@ -563,7 +565,7 @@ def dkim_verify():
             All emails forwarded from <strong>*@{domain}</strong> will now be signed with DKIM.
         </p>
     </div>
-    <a href="https://catchall.mx" class="home-link">Back to CatchAll.mx</a>
+    <a href="/" class="home-link">Back to {HOME_NAME}</a>
 </body>
 </html>
 """
@@ -636,10 +638,10 @@ def verify_route(domain):
         title, tone = 'Blocked', 'bad'
         steps = ('<p class="soft">Nothing from this domain will be sent to your address. '
                  'If it was used to send you unwanted mail, you can also <a href="/report">report it</a>.</p>')
-        button = '<a class="btn" href="/">Go to catchall.mx</a>'
+        button = f'<a class="btn" href="/">Go to {settings.NAME}</a>'
     elif success and not shown:
         title, tone = 'Forwarding is on', 'good'
-        steps = ('<p class="soft">To try it, check any of these domains on catchall.mx and click '
+        steps = (f'<p class="soft">To try it, check any of these domains on {settings.NAME} and click '
                  '"Send me a test email", or send to an address at one of them from a different mailbox.</p>')
         button = '<a class="btn" href="/">Check a domain</a>'
     elif success:
@@ -647,7 +649,7 @@ def verify_route(domain):
         steps = (f'<p class="soft">To try it, send an email to any address at {html_escape(shown)} from a different '
                  'mailbox. It should arrive in a few seconds; if it is not in the inbox, look in spam.</p>')
         button = (f'<a class="btn" href="/setup/?domain={html_escape(shown)}">Add rules or DKIM</a>'
-                  '<a class="btn ghost" href="/">Go to catchall.mx</a>')
+                  f'<a class="btn ghost" href="/">Go to {settings.NAME}</a>')
     else:
         title, tone = 'This link did not work', 'bad'
         steps = ('<p class="soft">Confirmation links work once and expire after 24 hours. '
@@ -675,7 +677,7 @@ def verify_route(domain):
 </head>
 <body>
     <header class="top"><div class="wrap">
-        <a class="logo" href="/"><i></i>catchall.mx</a>
+        <a class="logo" href="/"><i></i>{settings.NAME}</a>
         <nav><a class="cta" href="/setup/">Record builder</a></nav>
     </div></header>
     <main><div class="wrap"><div class="result">
@@ -742,7 +744,7 @@ def report_abuse():
         <button type="submit">Submit Report</button>
     </form>
     <p style="margin-top: 30px; color: #666;">
-        <a href="https://catchall.mx">Back to CatchAll.mx</a>
+        <a href="/">Back to {HOME_NAME}</a>
     </p>
 </body>
 </html>
@@ -764,12 +766,12 @@ def report_abuse():
     try:
         answers = dns.resolver.resolve(domain, 'MX')
         mx_hosts = [str(mx.exchange).rstrip('.') for mx in answers]
-        if 'mail.catchall.mx' not in mx_hosts:
+        if settings.MAIL_HOST not in mx_hosts:
             return f"""
 <!DOCTYPE html>
 <html><body style="font-family:sans-serif;max-width:600px;margin:50px auto;padding:20px;">
 <h1 style="color:#c62828;">Domain Not Using CatchAll.mx</h1>
-<p>The domain <strong>{domain}</strong> does not point its MX record to mail.catchall.mx.</p>
+<p>The domain <strong>{domain}</strong> does not point its MX record to {settings.MAIL_HOST}.</p>
 <p>If this is incorrect, please try again.</p>
 <a href="/report">Back</a>
 </body></html>
@@ -807,7 +809,7 @@ def report_abuse():
         <h1>Report Submitted</h1>
         <p>Thank you. We have received your report for <strong>{domain}</strong>.</p>
         <p>We review every report. Domains used for abuse are blocked.</p>
-        <a href="https://catchall.mx" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#667eea;color:white;text-decoration:none;border-radius:6px;">Back to CatchAll.mx</a>
+        <a href="/" style="display:inline-block;margin-top:20px;padding:12px 24px;background:#667eea;color:white;text-decoration:none;border-radius:6px;">Back to {HOME_NAME}</a>
     </div>
 </body>
 </html>
@@ -917,7 +919,7 @@ def quarantine_dashboard():
         <tbody>{reports}</tbody>
     </table>
     <p style="margin-top:30px;color:#666;">
-        <a href="https://catchall.mx">Back to CatchAll.mx</a>
+        <a href="/">Back to {HOME_NAME}</a>
     </p>
 </body>
 </html>
@@ -1105,7 +1107,7 @@ def stats_login():
 </head>
 <body>
     <header class="top"><div class="wrap">
-        <a class="logo" href="/"><i></i>catchall.mx</a>
+        <a class="logo" href="/"><i></i>{settings.NAME}</a>
     </div></header>
     <main><div class="wrap"><div class="signin">
         <h1>Visitor stats</h1>

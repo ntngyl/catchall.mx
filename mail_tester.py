@@ -21,11 +21,12 @@ from email.utils import parseaddr
 import dns.resolver
 import dns.reversename
 import redis
+import settings
 
 r = redis.Redis(decode_responses=True)
 
 TTL = 24 * 3600      # address and report both last 24 hours, so late deliveries still show up
-DOMAIN = 'catchall.mx'
+DOMAIN = settings.SERVICE_DOMAIN
 TOKEN_RE = re.compile(r'^[a-z2-7]{10}$')
 RSPAMD = 'http://127.0.0.1:11333/checkv2'
 SPAM_AT, LIKELY_SPAM_AT = 15.0, 6.0      # rspamd's usual reject / add-header scores
@@ -194,7 +195,7 @@ def strip_our_headers(raw):
     out, ours = [], True
     for f in fields:
         name = f[0].split(b':', 1)[0].strip().lower()
-        if ours and name == b'received' and b'mail.catchall.mx' in b' '.join(f):
+        if ours and name == b'received' and settings.MAIL_HOST.encode() in b' '.join(f):
             out.append(f)
             ours = False          # everything below came with the message
             continue

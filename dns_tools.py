@@ -19,6 +19,7 @@ import dns.exception
 import dns.resolver
 
 from dns_check import clean_domain, DOMAIN_RE
+import settings
 
 MAX_SPF_FETCHES = 20          # hard stop on DNS work for one SPF check
 SELECTOR_RE = re.compile(r'[a-z0-9](?:[a-z0-9._-]{0,61}[a-z0-9])?', re.I)
@@ -33,7 +34,7 @@ COMMON_SELECTORS = [
 ]
 
 MAIL_SERVICES = [
-    (r'(^|\.)mail\.catchall\.mx$', 'catchall.mx'),
+    (r'(^|\.)' + re.escape(settings.MAIL_HOST) + '$', settings.NAME),
     (r'(google|googlemail)\.com$', 'Google Workspace / Gmail'),
     (r'\.outlook\.com$', 'Microsoft 365'),
     (r'mx\.cloudflare\.net$', 'Cloudflare Email Routing'),

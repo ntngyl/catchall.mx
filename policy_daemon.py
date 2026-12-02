@@ -12,6 +12,7 @@ import logging
 from datetime import datetime
 from abuse import is_blocked_domain, is_blocked_target
 from routing import load_config, resolve, mailbox_hash
+import settings
 
 # Configuration
 REDIS_HOST = 'localhost'
@@ -193,13 +194,13 @@ async def process_request(req):
 
     # Service addresses of catchall.mx itself (postmaster@ is required by RFC 5321);
     # Postfix aliases them to the admin's inbox (/etc/postfix/catchall_aliases)
-    if domain in ('catchall.mx', 'mail.catchall.mx') and \
+    if domain in (settings.SERVICE_DOMAIN, settings.MAIL_HOST) and \
             recipient.rsplit('@', 1)[0].lower() in ('postmaster', 'abuse', 'privacy'):
         logging.info(f"Accepting mail for service address {recipient.rsplit('@', 1)[0].lower()}@{domain}")
         return "action=DUNNO\n\n"
 
     # Email tester addresses on catchall.mx itself: accepted only while requested
-    if domain == 'catchall.mx':
+    if domain == settings.SERVICE_DOMAIN:
         from mail_tester import token_from_local, is_waiting
         tok = token_from_local(recipient.rsplit('@', 1)[0])
         if tok and is_waiting(tok):
