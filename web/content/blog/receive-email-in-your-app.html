@@ -1,0 +1,151 @@
+title: Receive Email in Your App Without Running a Mail Server
+h1: Receive email in your app without running a mail server
+description: Replies to support tickets, orders by email, documents sent to a magic address: with one DNS record, every email to your domain arrives at your app as a signed JSON request. Code for Flask, Express and Next.js.
+published: 2026-12-02
+---
+<p>Plenty of apps need to <em>receive</em> email, not just send it. A help desk that turns replies into ticket comments. A shop that takes orders at <code>orders@</code>. A tool where users forward receipts to <code>receipts+abc123@yourapp.com</code>. An alert from an old system that can only send email.</p>
+<p>The classic answer is to run your own mail server: Postfix, spam filtering, TLS certificates, a script that parses MIME, and a queue that survives your app being down. That is a lot of machinery for "give me the email as data".</p>
+<p>The shorter answer is an inbound email webhook. Mail for your domain goes to a service that receives it, and the service POSTs each message to a URL in your app. This article sets one up with catchall.mx, which does this for free and without an account, and shows the receiving code in Python and JavaScript.</p>
+
+<h2>How it works</h2>
+<ol>
+    <li>Your domain's <b>MX record</b> points at <code>mail.catchall.mx</code>, so senders deliver mail for your domain to us.</li>
+    <li>A <b>TXT record</b> on the domain names your URL: <code>catchall-webhook=https://yourapp.com/inbound-mail</code>.</li>
+    <li>When an email arrives, we check the sender (SPF, DKIM, spam filtering), turn the message into JSON, sign it and POST it to your URL.</li>
+    <li>Your app answers with any <code>2xx</code> status. If it does not, the email waits in the mail queue and is sent again, for up to 5 days.</li>
+</ol>
+<p>Nothing is stored on our side once your app has accepted the message. There is no dashboard and no inbox to read it in: your app is the inbox.</p>
+
+<h2>Step 1: the DNS records</h2>
+<p>At your DNS provider, on the domain you want to receive mail for:</p>
+<table>
+    <tr><th>Type</th><th>Host</th><th>Value</th></tr>
+    <tr><td>MX</td><td><code>@</code></td><td><code>mail.catchall.mx</code> (priority 10)</td></tr>
+    <tr><td>TXT</td><td><code>@</code></td><td><code>catchall-webhook=https://yourapp.com/inbound-mail</code></td></tr>
+</table>
+<p>The MX record replaces any mailbox provider the domain uses now, so use a domain (or subdomain, like <code>in.yourapp.com</code>) that does not already have mailboxes. If you also want a copy in a normal inbox, add <code>catchall-forward=you@example.com</code>: each email is then posted to your app first and forwarded after.</p>
+<p>Only want some addresses in your app? Route them one by one and forward the rest: <code>catchall-route=orders:https://yourapp.com/orders</code>. The <a href="/setup/">record builder</a> writes these records for you and compares them with what your domain has today.</p>
+
+<h2>Step 2: the endpoint</h2>
+<p>Your endpoint has two jobs:</p>
+<ul>
+    <li><b>Answer the challenge, once.</b> Before the first email, we POST a request with <code>"type": "url_verification"</code> and a random <code>challenge</code>. Your endpoint replies with that value. This proves the URL belongs to someone who wants this domain's mail, so nobody can point their domain at someone else's server. The same request carries your <b>signing secret</b>: copy it into your app's configuration once.</li>
+    <li><b>Check the signature on every email.</b> Each delivery has an <code>X-Catchall-Signature: t=&lt;time&gt;,v1=&lt;hex&gt;</code> header. <code>v1</code> is an HMAC-SHA256 of <code>"&lt;t&gt;." + the raw request body</code>, keyed with your secret. Compute it yourself and compare. If it does not match, or the time is more than a few minutes old, reject the request.</li>
+</ul>
+<p>The secret never changes for a given domain and URL. Once it is in your configuration, ignore the <code>secret</code> field of any later verification request: anyone can send your public endpoint a request that looks like one.</p>
+
+<h3>Python (Flask)</h3>
+<pre><code>import hashlib, hmac, json, os, time
+from flask import Flask, request, abort
+
+app = Flask(__name__)
+SECRET = os.environ.get("CATCHALL_SECRET", "")
+
+@app.post("/inbound-mail")
+def inbound():
+    raw = request.get_data()
+    data = json.loads(raw)
+    if data.get("type") == "url_verification":
+        if not SECRET:
+            print("catchall.mx signing secret:", data["secret"])   # copy it into CATCHALL_SECRET once
+        return {"challenge": data["challenge"]}
+
+    sig = dict(p.split("=", 1) for p in request.headers.get("X-Catchall-Signature", "").split(",") if "=" in p)
+    expected = hmac.new(SECRET.encode(), sig.get("t", "").encode() + b"." + raw, hashlib.sha256).hexdigest()
+    if not SECRET or not hmac.compare_digest(expected, sig.get("v1", "")) or abs(time.time() - int(sig.get("t", 0))) &gt; 300:
+        abort(401)
+
+    handle_email(data)          # your code: see "What you get" below
+    return "", 204</code></pre>
+
+<h3>Node.js (Express)</h3>
+<pre><code>import crypto from "node:crypto";
+import express from "express";
+
+const app = express();
+const SECRET = process.env.CATCHALL_SECRET || "";
+
+app.post("/inbound-mail", express.raw({ type: "application/json", limit: "40mb" }), (req, res) =&gt; {
+  const data = JSON.parse(req.body);
+  if (data.type === "url_verification") {
+    if (!SECRET) console.log("catchall.mx signing secret:", data.secret);   // copy it into CATCHALL_SECRET once
+    return res.json({ challenge: data.challenge });
+  }
+
+  const sig = Object.fromEntries((req.get("X-Catchall-Signature") || "").split(",").map((p) =&gt; p.split("=")));
+  const expected = crypto.createHmac("sha256", SECRET).update(`${sig.t}.`).update(req.body).digest("hex");
+  const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;
+  const same = sig.v1 &amp;&amp; sig.v1.length === expected.length &amp;&amp;
+               crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1));
+  if (!SECRET || !fresh || !same) return res.sendStatus(401);
+
+  handleEmail(data);           // your code
+  res.sendStatus(204);
+});
+
+app.listen(3000);</code></pre>
+<p>Note <code>express.raw</code>: the signature covers the exact bytes we sent, so check it before parsing, not against a re-serialised object.</p>
+
+<h3>Next.js (App Router)</h3>
+<pre><code>// app/inbound-mail/route.js
+import crypto from "node:crypto";
+
+export async function POST(req) {
+  const raw = Buffer.from(await req.arrayBuffer());
+  const data = JSON.parse(raw);
+  const SECRET = process.env.CATCHALL_SECRET || "";
+  if (data.type === "url_verification") {
+    if (!SECRET) console.log("catchall.mx signing secret:", data.secret);
+    return Response.json({ challenge: data.challenge });
+  }
+
+  const sig = Object.fromEntries((req.headers.get("x-catchall-signature") || "").split(",").map((p) =&gt; p.split("=")));
+  const expected = crypto.createHmac("sha256", SECRET).update(`${sig.t}.`).update(raw).digest("hex");
+  const fresh = Math.abs(Date.now() / 1000 - Number(sig.t)) &lt; 300;
+  const same = sig.v1 &amp;&amp; sig.v1.length === expected.length &amp;&amp;
+               crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(sig.v1));
+  if (!SECRET || !fresh || !same) return new Response("bad signature", { status: 401 });
+
+  await handleEmail(data);
+  return new Response(null, { status: 204 });
+}</code></pre>
+
+<h2>Step 3: verify and send a test</h2>
+<p>Deploy the endpoint, then check your domain on the <a href="/">catchall.mx homepage</a>. It shows both records, and a <b>Verify webhook</b> button that sends the challenge. Your app logs the secret; put it in <code>CATCHALL_SECRET</code> and restart. Then <b>Send me a test email</b> sends a real message through the whole path to your endpoint.</p>
+
+<h2>What you get</h2>
+<p>Each email is one JSON object. The fields you will use most:</p>
+<table>
+    <tr><th>Field</th><th>What it is</th></tr>
+    <tr><td><code>recipient</code></td><td>The address the mail was sent to, like <code>orders@yourapp.com</code>. With a catch-all, this is how you tell addresses apart.</td></tr>
+    <tr><td><code>from</code></td><td><code>{"name", "address"}</code> as a mail program shows it.</td></tr>
+    <tr><td><code>subject</code>, <code>text</code>, <code>html</code></td><td>Decoded, ready to use. <code>text</code> or <code>html</code> is <code>null</code> when the message has no such part.</td></tr>
+    <tr><td><code>attachments</code></td><td>Each with <code>filename</code>, <code>content_type</code>, <code>size</code> and the file itself in <code>content_base64</code>.</td></tr>
+    <tr><td><code>message_id</code>, <code>in_reply_to</code></td><td>For threading replies onto the right conversation.</td></tr>
+    <tr><td><code>auth</code></td><td>Whether the sender passed SPF/DKIM checks. Doubtful mail still arrives, with <code>passed: false</code>, so you decide.</td></tr>
+    <tr><td><code>id</code></td><td>Unique per delivery and the same on retries.</td></tr>
+</table>
+<p>The <a href="/docs/webhooks/">webhook docs</a> list every field, with a full example.</p>
+
+<h2>Patterns that work well</h2>
+
+<h3>One address per record</h3>
+<p>Because every address at the domain arrives, you can encode an ID in the address and look it up from <code>recipient</code>. Give each ticket a reply-to like <code>t-4821@in.yourapp.com</code>, each user an upload address like <code>u-9f2c@in.yourapp.com</code>. Make the IDs random enough that nobody can guess another user's address, and refuse unknown ones in your code.</p>
+
+<h3>Answer fast, work later</h3>
+<p>We wait 15 seconds for an answer. Save the payload (or put it on your job queue) and return <code>204</code> straight away; do slow work like OCR or calling other APIs afterwards. A slow endpoint looks like a failed one, and the email is sent again.</p>
+
+<h3>Ignore duplicates by id</h3>
+<p>If your app took the email but the answer got lost on the way back, you will get the same email again. Store each <code>id</code> you have handled and skip repeats.</p>
+
+<h3>Strip quoted replies</h3>
+<p>Replies carry the whole earlier conversation below the new text. Cutting at the first line that starts with <code>On ... wrote:</code> or <code>&gt;</code> gets most cases; libraries like <code>email-reply-parser</code> (Python, Ruby, JavaScript ports) handle the rest.</p>
+
+<h2>Limits to know</h2>
+<ul>
+    <li>100 emails a day per domain by default, up to 500 with a <code>catchall-limit=</code> record.</li>
+    <li>Messages up to 20 MB, attachments included.</li>
+    <li>The URL must be <code>https://</code> on the standard port, with a host name that resolves to public addresses. Redirects are not followed.</li>
+    <li>This receives mail only. To reply, send from your own email service to the <code>from</code> or <code>reply_to</code> address.</li>
+</ul>
+<p>If you need more volume than that, or a stored log of every message, a paid inbound service is the better fit. For side projects, internal tools and small products, one DNS record and twenty lines of code is enough. <a href="/setup/">Set up your domain</a>.</p>

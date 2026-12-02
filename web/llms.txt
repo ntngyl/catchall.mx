@@ -10,8 +10,13 @@ Facts on this page were last reviewed on 25 November 2026.
 - [Record builder](https://catchall.mx/setup/): reads a domain's current DNS and lists the exact records to add, change or delete
 - [Setup guides by DNS provider](https://catchall.mx/guides/): Cloudflare, GoDaddy, Namecheap, Squarespace Domains, Porkbun, IONOS, Hostinger, Amazon Route 53, OVHcloud
 - [Comparison with other forwarders](https://catchall.mx/compare/): ImprovMX, Forward Email, Cloudflare Email Routing
-- [Free email DNS tools](https://catchall.mx/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker
-- [Blog](https://catchall.mx/blog/): How to verify a DKIM signature, and why DKIM fails; SPF PermError: "too many DNS lookups" and how to fix it
+- [Free email DNS tools](https://catchall.mx/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker, and an [email tester](https://catchall.mx/tools/email-tester/) that grades a real message (SPF, DKIM, DMARC, spam score)
+- [Inbound email webhooks](https://catchall.mx/docs/webhooks/): receive a domain's email as signed JSON POSTs, free, with one DNS record
+- [Blog](https://catchall.mx/blog/):
+  - [Inbound email webhooks compared: what is still free in 2026](https://catchall.mx/blog/inbound-email-webhook-services-compared/)
+  - [Receive email in your app without running a mail server](https://catchall.mx/blog/receive-email-in-your-app/)
+  - [How to verify a DKIM signature, and why DKIM fails](https://catchall.mx/blog/how-to-verify-dkim-signature/)
+  - [SPF PermError: "too many DNS lookups" and how to fix it](https://catchall.mx/blog/spf-permerror-too-many-dns-lookups/)
 - Catch-all in other email services: https://catchall.mx/guides/catch-all-email-google-workspace/; https://catchall.mx/guides/catch-all-email-microsoft-365/
 - [Source code](https://github.com/ntngyl/catchall.mx)
 - [Full reference for AI assistants](https://catchall.mx/llms-full.txt)

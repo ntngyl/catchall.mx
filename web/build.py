@@ -1050,8 +1050,10 @@ Facts on this page were last reviewed on {CHECKED}.
 - [Record builder]({SITE}/setup/): reads a domain's current DNS and lists the exact records to add, change or delete
 - [Setup guides by DNS provider]({SITE}/guides/): {", ".join(p["name"] for p in PROVIDERS)}
 - [Comparison with other forwarders]({SITE}/compare/): {", ".join(r["name"] for r in RIVALS)}
-- [Free email DNS tools]({SITE}/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker
-- [Blog]({SITE}/blog/): {"; ".join(re.sub(r"<[^>]+>", "", x["h1"]) for x in load_articles("blog"))}
+- [Free email DNS tools]({SITE}/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker, and an [email tester]({SITE}/tools/email-tester/) that grades a real message (SPF, DKIM, DMARC, spam score)
+- [Inbound email webhooks]({SITE}/docs/webhooks/): receive a domain's email as signed JSON POSTs, free, with one DNS record
+- [Blog]({SITE}/blog/):
+{"".join(f"  - [{re.sub(r'<[^>]+>', '', x['h1'])}]({SITE}/blog/{x['slug']}/)" + chr(10) for x in load_articles("blog")).rstrip()}
 - Catch-all in other email services: {"; ".join(f"{SITE}/guides/{x['slug']}/" for x in load_articles("guides"))}
 - [Source code](https://github.com/ntngyl/catchall.mx)
 - [Full reference for AI assistants]({SITE}/llms-full.txt)

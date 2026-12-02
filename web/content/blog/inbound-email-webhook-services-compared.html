@@ -1,0 +1,75 @@
+title: Inbound Email Webhooks Compared: Free Options in 2026
+h1: Inbound email webhooks compared: what is still free in 2026
+description: Mailgun, SendGrid, Postmark, CloudMailin, ImprovMX, Cloudflare Email Workers and Amazon SES: which ones still let you receive email as a webhook for free, and how they differ on payload, signing, retries and size.
+published: 2026-12-02
+---
+<p>You want email sent to your domain to arrive in your app as an HTTP request. A few years ago the answer was "use the free tier of a big email API". Several of those free tiers have since become trials, or moved inbound email to a paid plan. This is where things stand now.</p>
+<p>Everything below was read on each vendor's own pricing and documentation pages on <b>2 December 2026</b>, with links at the end. Prices change: check the source before you commit. We run one of the services compared here, catchall.mx, so read our row with that in mind. We have tried to be as plain about our limits as about everyone else's.</p>
+
+<h2>At a glance</h2>
+<div class="table-scroll"><table>
+    <tr><th>Service</th><th>Inbound webhooks free?</th><th>Payload</th><th>Signed requests</th><th>Retries</th><th>Max size</th></tr>
+    <tr><td><b>catchall.mx</b></td><td>Yes. No account. 100 emails a day per domain, up to 500 with a DNS record.</td><td>JSON, attachments base64</td><td>HMAC-SHA256</td><td>Up to 5 days</td><td>20 MB</td></tr>
+    <tr><td><b>Mailgun</b></td><td>Free plan: 1 inbound route, 100 emails a day</td><td>JSON, form data, or raw MIME</td><td>HMAC-SHA256</td><td>8 hours</td><td>Not stated in the docs</td></tr>
+    <tr><td><b>SendGrid</b> Inbound Parse</td><td>60-day trial (100 a day), then from $19.95/mo</td><td>Form data, or raw MIME</td><td>Optional: ECDSA signature or OAuth</td><td>Retried on 5xx, dropped after 3 days</td><td>30 MB</td></tr>
+    <tr><td><b>Postmark</b> Inbound</td><td>Listed from the Pro plan, $16.50/mo</td><td>JSON, attachments base64</td><td>No; basic auth and IP allow-list</td><td>10 tries over about 10 hours</td><td>35 MB of attachments</td></tr>
+    <tr><td><b>CloudMailin</b></td><td>10,000 a month at up to 512 KB each; your own domain is listed under paid plans (from $25/mo)</td><td>Form data or JSON, raw option</td><td>No; Authorization header (basic auth)</td><td>None of its own: the sender is told to retry</td><td>512 KB free, 2–50 MB paid</td></tr>
+    <tr><td><b>ImprovMX</b></td><td>No; webhooks from Premium, $9/mo</td><td>JSON, attachments base64, raw option</td><td>No; allow-list one IP</td><td>2 more tries</td><td>Not stated</td></tr>
+    <tr><td><b>Cloudflare</b> Email Workers</td><td>Free within Workers limits; domain must use Cloudflare DNS</td><td>Raw MIME stream inside a Worker</td><td>You build it</td><td>You build it</td><td>25 MiB</td></tr>
+    <tr><td><b>Amazon SES</b></td><td>Pay per use ($0.10 per 1,000 plus size)</td><td>No webhook: S3, SNS or Lambda</td><td>AWS permissions</td><td>Not stated</td><td>150 KB via SNS, 40 MB via S3</td></tr>
+</table></div>
+
+<h2>The services one by one</h2>
+
+<h3>Mailgun</h3>
+<p>Mailgun's free plan still includes <b>one inbound route</b> within 100 emails a day; the $15/mo Basic plan raises that to five routes, and full inbound routing comes with Foundation ($35/mo). A route can forward to your URL as JSON, as form data, or as raw MIME, chosen by how the URL ends. Requests are signed with HMAC-SHA256, and failed deliveries are retried over 8 hours (a <code>406</code> answer stops them). Mailgun can also store messages for a few days so you can fetch them later.</p>
+<p><b>Good fit if</b> you already send with Mailgun, or need more than one domain's worth of routing with logs and storage.</p>
+
+<h3>SendGrid Inbound Parse</h3>
+<p>SendGrid no longer has a permanent free plan: new accounts get a <b>60-day trial</b> with 100 emails a day, no card needed, then plans start at $19.95/mo. Inbound Parse posts <code>multipart/form-data</code> by default, with attachments as separate parts, or the whole raw message in one field. Security is an optional policy with ECDSA signatures, OAuth tokens or both. 5xx answers are retried, and mail that still cannot be delivered after 3 days is dropped. The domain has to be authenticated with SendGrid first.</p>
+<p><b>Good fit if</b> you are on a paid SendGrid plan for sending anyway.</p>
+
+<h3>Postmark</h3>
+<p>Postmark's pricing lists inbound processing on <b>Pro ($16.50/mo)</b> and Platform, not on the Free or Basic plans. (It moved down to the 10K Pro tier in August 2025; before that the entry price was $60.50/mo.) The JSON payload is the most polished here: text, HTML, headers, base64 attachments and a <code>StrippedTextReply</code> field with quoted text already removed. Postmark does not sign webhooks; it recommends basic auth in the URL and an IP allow-list. Failed posts are retried 10 times over about 10 hours, and can be retried later from the API.</p>
+<p><b>Good fit if</b> you parse a lot of replies and want reply stripping done for you.</p>
+
+<h3>CloudMailin</h3>
+<p>CloudMailin's free plan receives <b>10,000 emails a month</b>, with no card, but only up to <b>512 KB per message</b>, and using your own domain is listed under "all paid plans include" (from $25/mo). It posts form data or JSON, with a raw-message option. Requests carry a basic-auth Authorization header rather than a signature. CloudMailin does not retry posts itself: if your app answers 5xx, it defers the email so the sending server tries again later.</p>
+<p><b>Good fit if</b> you need volume on CloudMailin's own addresses and small messages.</p>
+
+<h3>ImprovMX</h3>
+<p>ImprovMX is mainly an email forwarder; its webhooks are a paid feature, from <b>Premium at $9/mo</b>. Payloads are JSON with base64 attachments (they can be left out), and raw MIME on request. There is no request signing; the advice is to allow its single sending IP. A failed post gets two more tries.</p>
+<p><b>Good fit if</b> you already pay for ImprovMX forwarding.</p>
+
+<h3>Cloudflare Email Workers</h3>
+<p>If your domain's DNS is on Cloudflare, Email Routing can hand each message to a Worker for free, within the Workers free plan (100,000 requests a day, 10 ms of CPU each). It is not a webhook: the Worker gets the raw MIME stream, and parsing it, posting it to your app, signing and retrying are code you write. Messages up to 25 MiB are accepted.</p>
+<p><b>Good fit if</b> you are on Cloudflare already and would rather write the glue than depend on another service.</p>
+
+<h3>Amazon SES</h3>
+<p>SES receives mail for about $0.10 per 1,000 messages plus a size charge, with no free allowance specific to receiving. There is no HTTP webhook: receipt rules store the message in S3, publish it to SNS (which bounces anything over 150 KB) or call Lambda (which gets the headers, not the body). For an app, that usually means S3 plus a Lambda that fetches the message and calls your API.</p>
+<p><b>Good fit if</b> you are on AWS, at volume.</p>
+
+<h3>catchall.mx</h3>
+<p>Our service, for comparison. One TXT record (<code>catchall-webhook=https://…</code>) next to the MX record, at any DNS provider; no account, no card, no paid plan. JSON payload with decoded text, HTML, headers and base64 attachments, signed with HMAC-SHA256; failed posts stay in the mail queue and are retried for up to 5 days. Every address at the domain is accepted, and single addresses can go to their own webhook.</p>
+<p>The limits: 100 emails a day per domain by default (500 at most), 20 MB per message, receive-only, no raw MIME field, and no dashboard or message log: once your app accepts a message, nothing is kept. That suits side projects, internal tools and small products. If you need thousands of emails a day or a searchable history, one of the paid services above fits better. <a href="/blog/receive-email-in-your-app/">How to set it up, with code</a>.</p>
+
+<h2>How to choose</h2>
+<ul>
+    <li><b>Small app, no budget, any DNS provider:</b> catchall.mx, or Mailgun's free plan if one route is enough.</li>
+    <li><b>Already sending through Mailgun, SendGrid or Postmark:</b> use their inbound, on the plan that includes it.</li>
+    <li><b>Domain on Cloudflare and happy to write code:</b> Email Workers.</li>
+    <li><b>High volume on AWS:</b> SES with S3 and Lambda.</li>
+</ul>
+<p>Whichever you pick, check two things before going live: that requests to your endpoint can be verified (a signature, or at least a secret in the request), and what happens to an email when your app is down for an hour.</p>
+
+<h2>Sources</h2>
+<p class="soft">All read on 2 December 2026.</p>
+<ul class="sources">
+    <li>Mailgun: <a href="https://www.mailgun.com/pricing/">pricing</a>, <a href="https://documentation.mailgun.com/docs/mailgun/user-manual/receive-forward-store/receive-http">receiving over HTTP</a>, <a href="https://documentation.mailgun.com/docs/mailgun/user-manual/webhooks/securing-webhooks">securing webhooks</a></li>
+    <li>SendGrid: <a href="https://www.twilio.com/en-us/products/email-api/pricing">pricing</a>, <a href="https://www.twilio.com/docs/sendgrid/for-developers/parsing-email/inbound-email">Inbound Parse</a>, <a href="https://www.twilio.com/docs/sendgrid/for-developers/parsing-email/setting-up-the-inbound-parse-webhook">setup</a>, <a href="https://www.twilio.com/docs/sendgrid/for-developers/parsing-email/securing-your-parse-webhooks">security</a></li>
+    <li>Postmark: <a href="https://postmarkapp.com/pricing">pricing</a>, <a href="https://postmarkapp.com/updates/pro-and-platform-tier-features-now-accessible-to-lower-volume-plans">August 2025 plan change</a>, <a href="https://postmarkapp.com/developer/user-guide/inbound/parse-an-email">inbound payload</a>, <a href="https://postmarkapp.com/developer/webhooks/inbound-webhook">retries</a>, <a href="https://postmarkapp.com/developer/webhooks/webhooks-overview">webhook security</a></li>
+    <li>CloudMailin: <a href="https://www.cloudmailin.com/plans">plans</a>, <a href="https://docs.cloudmailin.com/http_post_formats/">formats</a>, <a href="https://docs.cloudmailin.com/receiving_email/securing_your_email_url_target/">security</a>, <a href="https://docs.cloudmailin.com/receiving_email/http_status_codes/">status codes</a></li>
+    <li>ImprovMX: <a href="https://improvmx.com/pricing">pricing</a>, <a href="https://improvmx.com/guides/webhooks">webhooks</a></li>
+    <li>Cloudflare: <a href="https://developers.cloudflare.com/email-service/platform/pricing/">pricing</a>, <a href="https://developers.cloudflare.com/email-routing/email-workers/">Email Workers</a>, <a href="https://developers.cloudflare.com/email-routing/limits/">limits</a>, <a href="https://developers.cloudflare.com/workers/platform/pricing/">Workers pricing</a></li>
+    <li>Amazon SES: <a href="https://aws.amazon.com/ses/pricing/">pricing</a>, <a href="https://docs.aws.amazon.com/ses/latest/dg/receiving-email.html">receiving</a>, <a href="https://docs.aws.amazon.com/ses/latest/dg/receiving-email-action-sns.html">SNS action</a>, <a href="https://docs.aws.amazon.com/ses/latest/dg/receiving-email-action-lambda.html">Lambda action</a></li>
+</ul>

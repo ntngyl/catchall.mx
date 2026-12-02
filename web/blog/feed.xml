@@ -2,6 +2,10 @@
 <rss version="2.0"><channel>
   <title>catchall.mx blog</title><link>https://catchall.mx/blog/</link>
   <description>Email DNS, deliverability and forwarding notes from catchall.mx</description><language>en</language>
+  <item><title>Inbound email webhooks compared: what is still free in 2026</title><link>https://catchall.mx/blog/inbound-email-webhook-services-compared/</link>
+    <guid>https://catchall.mx/blog/inbound-email-webhook-services-compared/</guid><pubDate>Wed, 02 Dec 2026 00:00:00 +0000</pubDate><description>Mailgun, SendGrid, Postmark, CloudMailin, ImprovMX, Cloudflare Email Workers and Amazon SES: which ones still let you receive email as a webhook for free, and how they differ on payload, signing, retries and size.</description></item>
+  <item><title>Receive email in your app without running a mail server</title><link>https://catchall.mx/blog/receive-email-in-your-app/</link>
+    <guid>https://catchall.mx/blog/receive-email-in-your-app/</guid><pubDate>Wed, 02 Dec 2026 00:00:00 +0000</pubDate><description>Replies to support tickets, orders by email, documents sent to a magic address: with one DNS record, every email to your domain arrives at your app as a signed JSON request. Code for Flask, Express and Next.js.</description></item>
   <item><title>How to verify a DKIM signature, and why DKIM fails</title><link>https://catchall.mx/blog/how-to-verify-dkim-signature/</link>
     <guid>https://catchall.mx/blog/how-to-verify-dkim-signature/</guid><pubDate>Tue, 01 Dec 2026 00:00:00 +0000</pubDate><description>Check whether an email&#x27;s DKIM signature passed, read the result in the headers, and track down the usual reasons it fails: a missing or mismatched key, a changed message, or a signature for the wrong domain.</description></item>
   <item><title>SPF PermError: &quot;too many DNS lookups&quot; and how to fix it</title><link>https://catchall.mx/blog/spf-permerror-too-many-dns-lookups/</link>
