@@ -16,7 +16,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
-    <link rel="stylesheet" href="/site.css?v=7">
+    <link rel="stylesheet" href="/site.css?v=8">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "DMARC record checker", "url": "https://catchall.mx/tools/dmarc-checker/", "description": "Free DMARC record checker. Looks up and validates the DMARC policy that applies to a domain or subdomain, explains each tag, and warns when forged mail would still be delivered.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Where is a domain's DMARC record?", "acceptedAnswer": {"@type": "Answer", "text": "It is a TXT record on _dmarc.yourdomain.com, not on the domain itself, and it starts with v=DMARC1."}}, {"@type": "Question", "name": "Which DMARC policy should I use?", "acceptedAnswer": {"@type": "Answer", "text": "Start with p=none and a rua address to collect reports. Once the reports show every service sending for you passes, move to p=quarantine and then p=reject."}}, {"@type": "Question", "name": "Does p=none protect my domain?", "acceptedAnswer": {"@type": "Answer", "text": "No. It only asks for reports; forged mail is delivered as before. It is the right first step, not the place to stay."}}, {"@type": "Question", "name": "Do I need DMARC?", "acceptedAnswer": {"@type": "Answer", "text": "Gmail and Yahoo require a DMARC record from domains that send in bulk, and without one anyone can send mail that claims to be from your domain with nothing telling receivers to refuse it."}}]}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "DMARC checker", "item": "https://catchall.mx/tools/dmarc-checker/"}]}</script>
@@ -113,6 +113,6 @@
             </nav>
         </div>
     </footer>
-    <script src="/tools.js?v=7" defer></script>
+    <script src="/tools.js?v=8" defer></script>
 </body>
 </html>

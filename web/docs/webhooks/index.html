@@ -16,7 +16,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
-    <link rel="stylesheet" href="/site.css?v=7">
+    <link rel="stylesheet" href="/site.css?v=8">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is there a limit?", "acceptedAnswer": {"@type": "Answer", "text": "The same as forwarding: 100 emails a day per domain by default, up to 500 with a catchall-limit record."}}, {"@type": "Question", "name": "Can different addresses go to different webhooks?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add catchall-route=orders:https://yourapp.com/orders (comma-separate several, * works as a wildcard). Mail for a routed address goes only to its own webhook; every other address follows catchall-webhook or catchall-forward. Each URL answers its own challenge and gets its own secret."}}, {"@type": "Question", "name": "How do I change the URL?", "acceptedAnswer": {"@type": "Answer", "text": "Change the TXT record. A new URL gets its own challenge and its own secret."}}, {"@type": "Question", "name": "Can I reply to the emails?", "acceptedAnswer": {"@type": "Answer", "text": "This only receives. Reply from your own mail system to the address in from or reply_to."}}]}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Webhooks", "item": "https://catchall.mx/docs/webhooks/"}]}</script>
 </head>
@@ -190,6 +190,6 @@ app.listen(3000);</code></pre>
             </nav>
         </div>
     </footer>
-    <script src="/tools.js?v=7" defer></script>
+    <script src="/tools.js?v=8" defer></script>
 </body>
 </html>
