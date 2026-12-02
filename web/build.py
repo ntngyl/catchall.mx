@@ -27,6 +27,7 @@ FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox
            "stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E")
 
 written = []
+unlisted = set()   # pages kept out of the sitemap (noindex)
 
 
 def crumbs_ld(items):
@@ -52,7 +53,7 @@ def faq(items):
     return sec('Questions', html_), ld
 
 
-def page(path, title, description, body, here='', ld=()):
+def page(path, title, description, body, here='', ld=(), index=True):
     """Write one page. path is like 'tools/mx-lookup' (no slashes at the ends)."""
     url = f'{SITE}/{path}/'
     scripts = ''.join(f'\n    <script type="application/ld+json">{json.dumps(x, ensure_ascii=False).replace("</", "<\\/")}</script>'
@@ -67,7 +68,7 @@ def page(path, title, description, body, here='', ld=()):
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{esc(title)}</title>
     <meta name="description" content="{esc(description)}">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{'index, follow' if index else 'noindex, follow'}">
     <link rel="canonical" href="{url}">
     <meta property="og:type" content="article">
     <meta property="og:url" content="{url}">
@@ -113,6 +114,8 @@ def page(path, title, description, body, here='', ld=()):
     with open(os.path.join(target, 'index.html'), 'w') as f:
         f.write(doc)
     written.append(path)
+    if not index:
+        unlisted.add(path)
 
 
 def head(crumbs, h1, lede, extra=''):
@@ -1118,7 +1121,7 @@ Does not suit: anyone who needs to send as the domain, needs messages over 20 MB
 
 def build_sitemap():
     today = date.today().isoformat()
-    urls = [''] + ['setup/'] + [p + '/' for p in written]
+    urls = [''] + ['setup/'] + [p + '/' for p in written if p not in unlisted]
     xml = '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
     for u in urls:
         xml += f'  <url><loc>{SITE}/{u}</loc><lastmod>{today}</lastmod></url>\n'
@@ -1207,7 +1210,7 @@ def build_confirm():
     body += CONFIRM_JS
     page('confirm', 'Confirm Many Domains at Once: One Email, One Click',
          'Set up catch-all forwarding on many domains, then confirm them all with a single email. Free, no account.',
-         body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Confirm many domains', '/confirm/')])])
+         body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Confirm many domains', '/confirm/')])], index=False)
 
 
 # ------------------------------------------------------------------ email tester
