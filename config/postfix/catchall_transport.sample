@@ -1,0 +1,3 @@
+# Destinations of the service addresses: ordinary SMTP delivery, never the catch-all pipe
+# (virtual_mailbox_domains matches every domain, so without this they would loop into it).
+admin@example.org    smtp:

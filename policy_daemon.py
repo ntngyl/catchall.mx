@@ -191,6 +191,13 @@ async def process_request(req):
         logging.warning(f"Blocked disposable domain: {domain}")
         return "action=550 5.1.1 Domain blocked due to abuse\n\n"
 
+    # Service addresses of catchall.mx itself (postmaster@ is required by RFC 5321);
+    # Postfix aliases them to the admin's inbox (/etc/postfix/catchall_aliases)
+    if domain in ('catchall.mx', 'mail.catchall.mx') and \
+            recipient.rsplit('@', 1)[0].lower() in ('postmaster', 'abuse', 'privacy'):
+        logging.info(f"Accepting mail for service address {recipient.rsplit('@', 1)[0].lower()}@{domain}")
+        return "action=DUNNO\n\n"
+
     # Email tester addresses on catchall.mx itself: accepted only while requested
     if domain == 'catchall.mx':
         from mail_tester import token_from_local, is_waiting

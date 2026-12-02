@@ -1,0 +1,7 @@
+# Service addresses of catchall.mx itself (RFC 5321 requires postmaster@).
+# Not in git: the destination is private. Sample: /opt/catchall/config/postfix/catchall_aliases.sample
+postmaster@catchall.mx       admin@example.org
+abuse@catchall.mx            admin@example.org
+privacy@catchall.mx          admin@example.org
+postmaster@mail.catchall.mx  admin@example.org
+abuse@mail.catchall.mx       admin@example.org

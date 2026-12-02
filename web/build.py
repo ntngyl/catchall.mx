@@ -1422,6 +1422,7 @@ PRIVACY_KEPT = [
     ('Mail on its way through', 'While a message is being delivered it sits in the mail server\'s queue. Normally that is seconds. If the receiving side is down, it waits there and is retried for up to 5 days, then returned to the sender.'),
     ('Mail for a mailbox that has not confirmed yet', 'Kept until the mailbox owner clicks the confirmation link, then delivered. Deleted after 24 hours if nobody does.'),
     ('Suspected forgeries', 'A message that fails the sender checks <em>and</em> looks like spam is held back instead of forwarded, for 7 days at most, then deleted. Only the confirmed mailbox for that domain can release it.'),
+    ('Mail to our own addresses', 'Mail to privacy@, abuse@ and postmaster@catchall.mx is forwarded to the administrator\'s inbox and handled there.'),
     ('Mail-server logs', 'For each message: sender and recipient addresses, the forwarding address, the sending server\'s IP address, size, time and result. Used to fix delivery problems and stop abuse. Deleted after 7 days.'),
     ('Which domains are set up', 'The domain name and when it was confirmed. Each confirmed mailbox is stored as a fingerprint (a one-way hash), not as the address. Until a confirmation link is clicked, the pending link and the address it went to are kept, for 24 hours at most.'),
     ('Counters', 'How many emails each domain and each mailbox received today, for the limits; mailboxes are counted by fingerprint. Counters expire after a day or less. Rate limits on the website count by a fingerprint of your IP address, for an hour.'),
@@ -1432,10 +1433,10 @@ PRIVACY_KEPT = [
     ('Website visits', 'The web server logs each request: a shortened IP address (1.2.3.4 is logged as 1.2.3.0), the page, the time, the browser\'s name and the referring page. These logs feed private visitor counts and are deleted after 90 days.'),
 ]
 
-# Shown once privacy@catchall.mx forwards somewhere (it does not yet): set to the <li> below.
-PRIVACY_CONTACT = ''
-# PRIVACY_CONTACT = ('                    <li><b>Ask what we hold, or ask us to delete it:</b> email <a href="mailto:privacy@catchall.mx">privacy@catchall.mx</a>. '
-#                    'As there are no accounts, we will ask you to show that the domain or mailbox is yours, usually by adding a TXT record or replying from the mailbox.</li>')
+# privacy@, abuse@ and postmaster@ are aliased in Postfix (/etc/postfix/catchall_aliases)
+PRIVACY_CONTACT = ('                    <li><b>Ask what we hold, or ask us to delete it:</b> email <a href="mailto:privacy@catchall.mx">privacy@catchall.mx</a>. '
+                   'As there are no accounts, we will ask you to show that the domain or mailbox is yours, usually by adding a TXT record or replying from the mailbox.</li>\n'
+                   '                    <li><b>Report abuse:</b> use the <a href="/report">report form</a>, or email <a href="mailto:abuse@catchall.mx">abuse@catchall.mx</a>.</li>')
 
 PRIVACY_NOT = [
     'Read, analyse or keep what your mail says. Spam filtering is automatic and happens on our own server.',
