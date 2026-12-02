@@ -240,7 +240,7 @@ async def process_request(req):
 
     # Destination limits: the mailbox this address actually goes to (after
     # routing rules) and its provider
-    if target and '@' in target:
+    if target and '@' in target and not target.lower().startswith('https://'):
         dest_ok, dest_reason = check_destination_limit(target)
         if not dest_ok:
             logging.warning(f"Destination limit for {domain}: {dest_reason}")

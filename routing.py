@@ -8,6 +8,7 @@ TXT records on the domain itself (nothing is stored on our side):
   catchall-webhook=https://example.com/hook   POST each email as JSON (see webhook.py);
                                               with no catchall-forward, mail goes only there
   catchall-route=billing:accounts@example.com send one address elsewhere
+  catchall-route=orders:https://app.com/hook  post one address to its own webhook
   catchall-block=oldshop,news-*               refuse these addresses
   catchall-only=info,sales,me                 refuse everything except these
 
@@ -37,6 +38,10 @@ EMAIL_RE = re.compile(r'[^@\s"<>,;:]+@(?:[a-z0-9-]+\.)+[a-z0-9-]{2,63}', re.I)
 r = redis.Redis(host='localhost', port=6379, decode_responses=True)
 
 
+def is_url(target):
+    return (target or '').lower().startswith('https://')
+
+
 class Config:
     def __init__(self):
         self.forward = None
@@ -48,12 +53,20 @@ class Config:
         self.lookup_failed = False
 
     def targets(self):
-        """Every destination this domain can forward to."""
+        """Every mailbox this domain can forward to (webhook URLs are not mailboxes)."""
         seen = []
-        for t in [self.forward] + [t for _, t in self.routes]:
+        for t in [self.forward] + [t for _, t in self.routes if not is_url(t)]:
             if t and t.lower() not in [s.lower() for s in seen]:
                 seen.append(t)
         return seen
+
+    def webhooks(self):
+        """[(url, label)]: the domain webhook and every per-address one, each once."""
+        out = []
+        for url, label in [(self.webhook, '*')] + [(t, n) for n, t in self.routes if is_url(t)]:
+            if url and url not in [u for u, _ in out]:
+                out.append((url, label))
+        return out
 
 
 def _items(value):
@@ -75,9 +88,10 @@ def parse_txt(values):
             for item in _items(txt.split('=', 1)[1]):
                 name, sep, target = item.partition(':')
                 name = name.lower().split('@')[0]
-                if not sep or not LOCAL_RE.fullmatch(name) or not EMAIL_RE.fullmatch(target):
-                    cfg.errors.append(f"catchall-route entry \"{item[:60]}\" is not valid. "
-                                      "Use name:destination, for example billing:accounts@example.com")
+                if not sep or not LOCAL_RE.fullmatch(name) or not (
+                        EMAIL_RE.fullmatch(target) or (is_url(target) and len(target) <= 500)):
+                    cfg.errors.append(f"catchall-route entry \"{item[:60]}\" is not valid. Use name:destination, "
+                                      "for example billing:accounts@example.com or orders:https://yourapp.com/hook")
                 elif len(cfg.routes) >= MAX_ROUTES:
                     cfg.errors.append(f"Only the first {MAX_ROUTES} catchall-route entries are used.")
                     break
@@ -124,7 +138,7 @@ def _matches(local, patterns):
 def resolve(cfg, local):
     """
     Decide what happens to mail for <local>@domain.
-    Returns ('reject', reason) or ('forward', destination).
+    Returns ('reject', reason), ('forward', mailbox) or ('webhook', url).
     """
     if _matches(local, cfg.block):
         return 'reject', 'blocked'
@@ -133,11 +147,12 @@ def resolve(cfg, local):
     if cfg.only and not _matches(local, cfg.only) and not hit:
         return 'reject', 'not-listed'
     if hit:
-        return 'forward', dict(cfg.routes)[hit]
+        target = dict(cfg.routes)[hit]
+        return ('webhook' if is_url(target) else 'forward'), target
     if cfg.forward:
         return 'forward', cfg.forward
     if cfg.webhook:
-        return 'webhook', None        # webhook-only domain: no mailbox
+        return 'webhook', cfg.webhook  # webhook-only domain: no mailbox
     return 'reject', 'no-forward'
 
 

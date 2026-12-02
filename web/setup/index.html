@@ -191,13 +191,19 @@
                 <h2>What you want</h2>
                 <div class="sec">
                     <h3>Where should mail go?</h3>
-                    <p class="help">Everything sent to any address at your domain is forwarded here.</p>
+                    <p class="help">Everything sent to any address at your domain is forwarded here. Only want a webhook? Leave this empty and fill in the webhook below.</p>
                     <input class="f" id="forward" type="email" placeholder="you@example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Forward to">
                     <div class="err" id="forward-err"></div>
                 </div>
                 <div class="sec">
+                    <h3>Webhook (for developers)</h3>
+                    <p class="help">Optional. Every email is also POSTed as JSON to this URL, before it is forwarded. <a href="/docs/webhooks/">How webhooks work</a>.</p>
+                    <input class="f" id="webhook" type="url" placeholder="https://yourapp.com/inbound-mail" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Webhook URL">
+                    <div class="err" id="webhook-err"></div>
+                </div>
+                <div class="sec">
                     <h3>Send some addresses elsewhere</h3>
-                    <p class="help">Optional. For example, <span class="mono">billing</span> to your accountant. Each mailbox confirms once before it receives mail.</p>
+                    <p class="help">Optional. For example, <span class="mono">billing</span> to your accountant, or <span class="mono">orders</span> to a webhook (an <span class="mono">https://</span> URL). Each mailbox confirms once before it receives mail; each webhook answers a one-time challenge.</p>
                     <div id="routes"></div>
                     <button class="ghost" id="add-route" type="button">+ Add a route</button>
                     <div class="err" id="routes-err"></div>
@@ -255,6 +261,8 @@
         const MX = 'mail.catchall.mx';
         const EMAIL = /^[^@\s"<>,;:]+@([a-z0-9-]+\.)+[a-z0-9-]{2,63}$/i;
         const NAME = /^[a-z0-9._*+-]{1,64}$/;
+        const URL_RE = /^https:\/\/[a-z0-9.-]+\.[a-z0-9-]{2,63}(\/[^\s,;]*)?$/i;   // no port, no user:pass (see webhook.py)
+        const isUrl = (v) => /^https:\/\//i.test(v);
         const DEFAULTS = {limit: '100', spam: 'moderate', size: '20'};
 
         // How each DNS provider wants records entered. "generic" is the default.
@@ -335,6 +343,7 @@
 
         let targets = [];         // confirmation state per destination, from the API
         let ready = false;        // DNS setup complete according to the API
+        let hooks = [];           // webhooks and whether each answered its challenge, from the API
         let dkim = null;          // {host, value, published, matches, problem} from /api/dkim, null until loaded
         let domain = '';          // loaded domain, '' until loaded
         let current = null;       // {mx: [...], txt: [...]} from the API, null until loaded
@@ -354,7 +363,7 @@
             row.className = 'route';
             row.innerHTML = `<input class="f r-name" type="text" placeholder="billing" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Address name">
                 <span class="at"></span>
-                <input class="f r-target" type="email" placeholder="accounts@example.com" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Deliver to">
+                <input class="f r-target" type="text" placeholder="accounts@example.com or https://…" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="Deliver to">
                 <button class="x" type="button" aria-label="Remove route">×</button>`;
             row.querySelector('.r-name').value = name || '';
             row.querySelector('.r-target').value = target || '';
@@ -366,7 +375,7 @@
 
         // ---- read + validate the form
         function readForm() {
-            const errs = {forward: '', routes: '', block: '', only: ''};
+            const errs = {forward: '', webhook: '', routes: '', block: '', only: ''};
             const dom = domain || cleanDomain($('domain').value);
             const onDomain = (addr) => {
                 const d = addr.split('@').pop().toLowerCase();
@@ -377,14 +386,20 @@
             if (forward && !EMAIL.test(forward)) errs.forward = 'That is not a valid email address.';
             else if (forward && onDomain(forward)) errs.forward = 'Use a mailbox on another domain, or mail would loop back to us.';
 
+            const webhook = $('webhook').value.trim();
+            const badUrl = (u) => !URL_RE.test(u) ? 'A webhook must be a full https:// address with a host name, for example https://yourapp.com/inbound-mail.'
+                : /^https:\/\/([^/]+\.)?catchall\.mx(\/|$)/i.test(u) ? 'A webhook cannot point at catchall.mx.' : '';
+            if (webhook) errs.webhook = badUrl(webhook);
+
             const routes = [];
             document.querySelectorAll('#routes .route').forEach((row) => {
                 const n = row.querySelector('.r-name').value.trim().toLowerCase().split('@')[0];
                 const t = row.querySelector('.r-target').value.trim();
                 if (!n && !t) return;
                 if (!NAME.test(n)) errs.routes = 'Route names can use letters, numbers, dots, hyphens and *.';
-                else if (!EMAIL.test(t)) errs.routes = `Enter a valid destination for "${n}".`;
-                else if (onDomain(t)) errs.routes = `"${n}" points back to your own domain. Use a mailbox elsewhere.`;
+                else if (isUrl(t) && badUrl(t)) errs.routes = `"${n}": ${badUrl(t)}`;
+                else if (!isUrl(t) && !EMAIL.test(t)) errs.routes = `Enter a mailbox or an https:// webhook for "${n}".`;
+                else if (!isUrl(t) && onDomain(t)) errs.routes = `"${n}" points back to your own domain. Use a mailbox elsewhere.`;
                 else if (routes.some((r) => r[0] === n)) errs.routes = `"${n}" is listed twice.`;
                 else routes.push([n, t]);
             });
@@ -397,7 +412,7 @@
             else if (onlyOn && !only.length && !routes.length) errs.only = 'List at least one address, or every message would be refused.';
 
             const num = (id, def) => { const v = $(id).value.trim(); return /^\d+$/.test(v) ? String(parseInt(v, 10)) : def; };
-            return {forward, routes, block, only, onlyOn, errs, dkimOn: $('dkim-on').checked,
+            return {forward, webhook, routes, block, only, onlyOn, errs, dkimOn: $('dkim-on').checked,
                     limit: num('limit', DEFAULTS.limit), spam: $('spam').value, size: num('size', DEFAULTS.size)};
         }
 
@@ -415,6 +430,7 @@
         function wantedTxt(f) {
             const txt = [];
             if (f.forward) txt.push('catchall-forward=' + f.forward);
+            if (f.webhook) txt.push('catchall-webhook=' + f.webhook);
             pack('catchall-route', f.routes.map((r) => r[0] + ':' + r[1])).forEach((t) => txt.push(t));
             pack('catchall-block', f.block).forEach((t) => txt.push(t));
             pack('catchall-only', f.only).forEach((t) => txt.push(t));
@@ -486,10 +502,11 @@
 
         function render() {
             const f = readForm();
-            ['forward', 'routes', 'block', 'only'].forEach((k) => {
+            ['forward', 'webhook', 'routes', 'block', 'only'].forEach((k) => {
                 const el = $(k + '-err'); el.textContent = f.errs[k]; el.classList.toggle('on', !!f.errs[k]);
             });
             $('forward').classList.toggle('invalid', !!f.errs.forward);
+            $('webhook').classList.toggle('invalid', !!f.errs.webhook);
             $('only-box').style.display = f.onlyOn ? 'block' : 'none';
             document.querySelectorAll('#routes .at').forEach((a) => a.textContent = '@' + (domain || 'yourdomain.com') + ' →');
 
@@ -502,10 +519,10 @@
 
             const box = $('steps');
             const hasErr = Object.values(f.errs).some(Boolean);
-            if (!f.forward || hasErr) {
+            if (!(f.forward || f.webhook) || hasErr) {
                 $('out-title').textContent = 'Your instructions';
                 $('out-sub').textContent = hasErr ? 'Fix the highlighted fields and the steps appear here.'
-                                                  : 'Fill in where mail should go and the steps appear here.';
+                                                  : 'Fill in where mail should go (a mailbox, a webhook or both) and the steps appear here.';
                 box.innerHTML = '';
                 return;
             }
@@ -545,9 +562,15 @@
                 html += `<div class="confirm-box"><b>Last step: confirm ${waiting.length > 1 ? 'the mailboxes' : 'the mailbox'}</b>` +
                     `<p>We email a confirmation link to ${waiting.map((t) => `<span class="mono">${esc(t.address)}</span>`).join(', ')}. Forwarding starts when it is clicked. Several domains? <a href="/confirm/?domains=${encodeURIComponent(domain)}">Confirm them all with one email</a>.</p>` +
                     `<button class="btn2" id="send-confirm">Send confirmation email</button><div id="confirm-out"></div></div>`;
-            } else if (total === 0 && current && ready && targets.length) {
-                html += `<div class="done-box"><b>Confirmed.</b> Forwarding is active for ${esc(domain)}. ` +
-                    `See it work: we email a made-up address at the domain and it lands in your inbox.` +
+            }
+            const unverified = hooks.filter((h) => h.valid && !h.verified);
+            if (total === 0 && current && ready && unverified.length) {
+                html += `<div class="confirm-box"><b>Last step: verify the webhook${unverified.length > 1 ? 's' : ''}</b>` +
+                    `<p>We POST a one-time challenge to ${unverified.map((h) => `<span class="mono">${esc(h.url)}</span>`).join(', ')}; it has to answer with the challenge value. <a href="/docs/webhooks/">How to answer it</a>.</p>` +
+                    `<button class="btn2" id="verify-hook">Verify webhook</button><div id="hook-out"></div></div>`;
+            } else if (total === 0 && current && ready && !waiting.length && (targets.length || hooks.length)) {
+                html += `<div class="done-box"><b>${targets.length ? 'Confirmed.' : 'Verified.'}</b> ${targets.length ? 'Forwarding' : 'Webhook delivery'} is active for ${esc(domain)}. ` +
+                    `See it work: we email a made-up address at the domain and it ${targets.length ? 'lands in your inbox' : 'reaches your webhook'}.` +
                     `<div><button class="btn2" id="send-test">Send me a test email</button></div><div id="test-out"></div></div>`;
             }
             if (p.keep.length && current) {
@@ -555,12 +578,14 @@
                         p.keep.map((k) => `<code>${esc(k)}</code>`).join('') + `</details>`;
             }
 
-            const newTargets = [f.forward].concat(f.routes.map((r) => r[1]));
+            const newTargets = [f.forward].concat(f.routes.map((r) => r[1])).filter((v) => v && !isUrl(v));
+            const newHooks = [f.webhook].concat(f.routes.map((r) => r[1])).filter((v) => v && isUrl(v));
             html += `<div class="after"><b>Good to know</b><ol>
                 ${P.path ? '' : '<li>Make these changes at your DNS provider, on the domain itself. Host <span class="mono">@</span> means the domain; some providers want the field left empty or the domain name typed in. Pick your provider above for exact wording.</li>'}
                 <li>${P.txt ? 'Paste values exactly as shown, including the quotes.' : 'Paste values exactly, with no quotes around them.'} Leave TTL on automatic.</li>
                 <li>${total ? 'When you are done, check again to confirm everything is in place.' : 'Changes can take a few minutes to be visible.'}</li>
-                <li>Each mailbox that receives mail (${esc(newTargets.filter((v, i, a) => a.indexOf(v) === i).join(', '))}) has to confirm once. When the records are in place, check again and a "Send confirmation email" button appears here.</li></ol>
+                ${newTargets.length ? `<li>Each mailbox that receives mail (${esc(newTargets.filter((v, i, a) => a.indexOf(v) === i).join(', '))}) has to confirm once. When the records are in place, check again and a "Send confirmation email" button appears here.</li>` : ''}
+                ${newHooks.length ? `<li>Each webhook has to answer a one-time challenge, and the same request gives it its signing secret. When the records are in place, check again and a "Verify webhook" button appears here. <a href="/docs/webhooks/">The two lines of code it takes</a>.</li>` : ''}</ol>
                 ${domain ? `<button class="btn2" id="recheck">Check ${esc(domain)} again</button>` : ''}
                 ${domain && lastCheck ? `<p class="recheck-note ${total ? '' : 'good'}">Checked at ${lastCheck.toLocaleTimeString()}. ${total
                     ? `${total} change${total > 1 ? 's are' : ' is'} not visible yet. New records usually show within a minute; if you just saved them, wait a moment and check again.`
@@ -581,6 +606,17 @@
             const again = $('recheck'); if (again) again.onclick = () => { again.disabled = true; again.textContent = 'Checking…'; lastCheck = new Date(); load(false); };
             const sendBtn = $('send-confirm');
             if (sendBtn) sendBtn.onclick = () => sendConfirmation(domain, sendBtn, $('confirm-out'));
+            const hookBtn = $('verify-hook');
+            if (hookBtn) hookBtn.onclick = async () => {
+                hookBtn.disabled = true; hookBtn.textContent = 'Sending challenge…';
+                try {
+                    const x = await (await fetch('/api/webhook/verify', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                                                     body: JSON.stringify({domain})})).json();
+                    $('hook-out').innerHTML = `<div class="confirm-msg ${x.ok ? 'good' : 'bad'}">${esc(x.message || x.error)}</div>`;
+                    if (x.ok) setTimeout(() => load(false), 1200);
+                } catch (e) { $('hook-out').innerHTML = '<div class="confirm-msg bad">The request did not go through. Please try again.</div>'; }
+                finally { hookBtn.disabled = false; hookBtn.textContent = 'Verify webhook'; }
+            };
             const testBtn = $('send-test');
             if (testBtn) testBtn.onclick = () => sendTest(domain, testBtn, $('test-out'));
         }
@@ -639,12 +675,12 @@
                 const data = await (await fetch('/api/check-dns?domain=' + encodeURIComponent(d))).json();
                 const fatal = (data.issues || []).find((i) => /does not exist|did not answer|does not look like|your own domain|not catchall/i.test(i.text));
                 if (data.error || !data.current || fatal) {
-                    current = null; domain = ''; dkim = null; targets = []; ready = false;
+                    current = null; domain = ''; dkim = null; targets = []; ready = false; hooks = [];
                     status.className = 'bad';
                     status.textContent = data.error || (fatal ? fatal.text : data.message) || 'Could not read that domain.';
                 } else {
                     domain = data.domain; current = data.current; $('domain').value = domain;
-                    targets = data.targets || []; ready = data.status === 'ready';
+                    targets = data.targets || []; ready = data.status === 'ready'; hooks = data.webhooks || [];
                     detectProvider(current.nameservers);
                     dkim = null;
                     await loadDkim(false);
@@ -657,6 +693,7 @@
                         : `Loaded <b>${esc(domain)}</b>: no CatchAll records yet. Fill in what you want below.`;
                     if (fillForm) {
                         $('forward').value = c.forward || $('forward').value;
+                        $('webhook').value = c.webhook || '';
                         $('routes').innerHTML = ''; (c.routes || []).forEach((r) => addRoute(r[0], r[1]));
                         $('block').value = (c.block || []).join(', ');
                         $('only-on').checked = (c.only || []).length > 0; $('only').value = (c.only || []).join(', ');
@@ -692,7 +729,7 @@
         $('domain').addEventListener('keydown', (e) => { if (e.key === 'Enter') load(true); });
         $('domain').addEventListener('input', () => { if (domain && cleanDomain($('domain').value) !== domain) { domain = ''; current = null; dkim = null; render(); } });
         $('add-route').onclick = () => { addRoute('', ''); };
-        ['forward', 'block', 'only', 'limit', 'size'].forEach((id) => $(id).addEventListener('input', render));
+        ['forward', 'webhook', 'block', 'only', 'limit', 'size'].forEach((id) => $(id).addEventListener('input', render));
         ['only-on', 'spam'].forEach((id) => $(id).addEventListener('change', render));
 
         const preset = new URLSearchParams(location.search).get('domain');

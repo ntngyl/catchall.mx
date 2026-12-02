@@ -224,10 +224,13 @@ def main():
     if action == 'reject':
         log(f"Address not accepted by {domain} rules ({forward_to}) - discarding email")
         sys.exit(0)
+    # A webhook-only domain, or an address routed to its own webhook: no mailbox.
+    # Otherwise the domain webhook (if any) gets a copy before the mail is forwarded.
     webhook_only = action == 'webhook'
-
+    hook_url = forward_to if webhook_only else cfg.webhook
     if webhook_only:
-        log(f"Webhook-only domain {domain}")
+        forward_to = None
+        log(f"Webhook delivery for {domain}" + ("" if hook_url == cfg.webhook else " (routed)"))
     else:
         routed = forward_to.lower() != (cfg.forward or '').lower()
         log(f"Forward address: {forward_to}" + (" (routed)" if routed else ""))
@@ -282,8 +285,8 @@ def main():
 
     # Webhook first: if it fails, the whole delivery is retried by Postfix, so
     # mail is never forwarded without also reaching the webhook
-    if cfg.webhook:
-        deliver_to_webhook(domain, cfg.webhook, recipient, email_content, auth_result)
+    if hook_url:
+        deliver_to_webhook(domain, hook_url, recipient, email_content, auth_result)
     if webhook_only:
         sys.exit(0)
 

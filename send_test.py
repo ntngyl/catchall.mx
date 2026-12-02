@@ -29,7 +29,7 @@ def pick_address(domain):
     for local in candidates:
         action, dest = resolve(cfg, local)
         if action in ('forward', 'webhook'):
-            return f'{local}@{domain}', dest or 'your webhook'
+            return f'{local}@{domain}', ('your webhook' if action == 'webhook' else dest)
     return None, 'no-address'
 
 

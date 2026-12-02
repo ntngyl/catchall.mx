@@ -1067,7 +1067,7 @@ Facts on this page were last reviewed on {CHECKED}.
 
 The confirmation exists so that nobody can point a domain at someone else's mailbox. Someone with many domains can list them at {SITE}/confirm/ and confirm them all with one email; the link confirms exactly the listed domains. A mailbox receives at most five confirmation emails a day. The link is valid for 24 hours. Mail that arrives before confirmation is held for up to 24 hours and delivered when the mailbox confirms.
 
-Developers can add catchall-webhook=https://... to have each email POSTed as signed JSON (sender, subject, text, HTML, attachments), with or without a forward address; see {SITE}/docs/webhooks/.
+Developers can add catchall-webhook=https://... to have each email POSTed as signed JSON (sender, subject, text, HTML, attachments), with or without a forward address, and catchall-route=orders:https://... to post a single address to its own webhook; see {SITE}/docs/webhooks/.
 
 To stop using the service, delete the two records. There is no account to close.
 
@@ -1077,8 +1077,9 @@ Every setting is a TXT record on the domain itself.
 
 | Record | Meaning |
 |---|---|
-| `catchall-forward=you@example.com` | Required. Default destination for every address at the domain. |
-| `catchall-route=sales:team@example.com` | Send one address to a different mailbox. `*` works as a wildcard, for example `shop-*:orders@example.com`. Up to 25 routes. |
+| `catchall-forward=you@example.com` | Default destination for every address at the domain. Required unless the domain uses `catchall-webhook`. |
+| `catchall-webhook=https://yourapp.com/hook` | POST every email as signed JSON to this URL (before forwarding, if there is a forward address too). |
+| `catchall-route=sales:team@example.com` | Send one address to a different mailbox, or to its own webhook (`orders:https://yourapp.com/orders`). `*` works as a wildcard, for example `shop-*:orders@example.com`. Up to 25 routes. |
 | `catchall-block=old,promo-*` | Refuse mail to these addresses. Senders get a "550 address not accepted" reply. |
 | `catchall-only=hello,billing` | Accept only the listed addresses and refuse all others. |
 | `catchall-limit=200` | Emails forwarded per day for the domain. Default 100, maximum 500. |
@@ -1346,7 +1347,8 @@ def build_webhook_docs():
                     <li><b>Point the domain\'s mail here.</b><p>An MX record: host <code>@</code>, value <code>{MX_HOST}</code>, priority 10.</p></li>
                     <li><b>Add the webhook record.</b><p>A TXT record on the domain itself:</p>
                         <div class="rec"><span class="t">TXT</span><span class="v">catchall-webhook=https://yourapp.com/inbound-mail</span><button class="copy" data-copy="catchall-webhook=https://yourapp.com/inbound-mail">Copy</button></div>
-                        <p>With no <code>catchall-forward</code> record, mail goes only to the webhook. With both, each email is posted to the webhook and also forwarded to the inbox.</p></li>
+                        <p>With no <code>catchall-forward</code> record, mail goes only to the webhook. With both, each email is posted to the webhook and also forwarded to the inbox.</p>
+                        <p>Only some addresses? Route them: <code>catchall-route=orders:https://yourapp.com/orders</code> posts mail for <code>orders@</code> to that URL (and only there), while the rest of the domain is forwarded as usual. The <a href="/setup/">record builder</a> writes these records for you.</p></li>
                     <li><b>Answer the challenge once.</b><p>Check the domain on the <a href="/">homepage</a> and click <b>Verify webhook</b> (or just send it an email). We POST a one-time challenge; your endpoint answers with it, as in the code below. It also brings your signing secret.</p></li>
                     <li><b>Send a test.</b><p>The homepage checker then offers <b>Send me a test email</b>, which goes through the real mail path to your endpoint.</p></li>
                 </ol>''')
@@ -1382,7 +1384,7 @@ def build_webhook_docs():
                 </ul>''')
     q_html, q_ld = faq([
         ('Is there a limit?', 'The same as forwarding: 100 emails a day per domain by default, up to 500 with a catchall-limit record.'),
-        ('Can different addresses go to different webhooks?', 'Not yet. One webhook per domain receives every accepted address; the recipient field says which one it was.'),
+        ('Can different addresses go to different webhooks?', 'Yes. Add catchall-route=orders:https://yourapp.com/orders (comma-separate several, * works as a wildcard). Mail for a routed address goes only to its own webhook; every other address follows catchall-webhook or catchall-forward. Each URL answers its own challenge and gets its own secret.'),
         ('How do I change the URL?', 'Change the TXT record. A new URL gets its own challenge and its own secret.'),
         ('Can I reply to the emails?', 'This only receives. Reply from your own mail system to the address in from or reply_to.'),
     ])

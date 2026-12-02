@@ -179,13 +179,19 @@ def api_webhook_verify():
     if not _mx_points_here(domain):
         return jsonify({'error': "Point the domain's MX record to mail.catchall.mx first."}), 400
     cfg = load_config(domain)
-    if not cfg.webhook:
-        return jsonify({'error': 'This domain has no catchall-webhook record.'}), 400
-    if webhook.is_verified(domain, cfg.webhook):
+    hooks = cfg.webhooks()
+    if not hooks:
+        return jsonify({'error': 'This domain has no webhook (catchall-webhook, or a catchall-route to an https:// URL).'}), 400
+    todo = [(u, n) for u, n in hooks if not webhook.is_verified(domain, u)][:5]
+    if not todo:
         return jsonify({'ok': True, 'message': 'Already verified. Mail is posted to the webhook.'})
-    ok, message = webhook.verify(domain, cfg.webhook)
-    logging.info(f"Webhook verification from the website for {domain}: {'ok' if ok else 'failed'}")
-    return jsonify({'ok': ok, 'message': message})
+    results = [(u, n) + webhook.verify(domain, u) for u, n in todo]
+    ok = all(x[2] for x in results)
+    logging.info(f"Webhook verification from the website for {domain}: {sum(x[2] for x in results)}/{len(results)} ok")
+    if len(results) == 1:
+        return jsonify({'ok': ok, 'message': results[0][3]})
+    lines = [f"{u}: {'verified.' if good else msg}" for u, _, good, msg in results]
+    return jsonify({'ok': ok, 'message': ' '.join(lines)})
 
 
 @app.route('/api/tester/new', methods=['POST'])
@@ -235,15 +241,18 @@ def api_check_address():
     address = f"{local}@{domain}"
     if cfg.lookup_failed:
         return jsonify({'address': address, 'ok': False, 'text': 'The DNS lookup failed. Please try again in a moment.'})
-    if not cfg.forward:
-        return jsonify({'address': address, 'ok': False, 'text': 'This domain has no catchall-forward record, so nothing is forwarded.'})
+    if not (cfg.forward or cfg.webhook):
+        return jsonify({'address': address, 'ok': False, 'text': 'This domain has no catchall-forward or catchall-webhook record, so nothing is delivered.'})
     action, value = resolve(cfg, local)
     texts = {
         'blocked': 'Refused: it matches a catchall-block rule. The sender gets a bounce.',
         'not-listed': 'Refused: the domain has an allow-list (catchall-only) and this address is not on it. The sender gets a bounce.',
     }
     if action == 'forward':
-        return jsonify({'address': address, 'ok': True, 'to': value, 'text': f'Forwarded to {value}.'})
+        text = f'Posted to the webhook {cfg.webhook}, then forwarded to {value}.' if cfg.webhook else f'Forwarded to {value}.'
+        return jsonify({'address': address, 'ok': True, 'to': value, 'text': text})
+    if action == 'webhook':
+        return jsonify({'address': address, 'ok': True, 'to': value, 'text': f'Posted to the webhook {value}.'})
     return jsonify({'address': address, 'ok': False, 'text': texts.get(value, 'Refused by the domain\'s rules.')})
 
 

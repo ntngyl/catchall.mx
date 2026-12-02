@@ -363,7 +363,7 @@
                 <h2>Lately<small>What changed, most recent first.</small></h2>
                 <div class="body">
                     <ul class="log">
-                        <li><time>Dec 2026</time><span>Webhooks: get every email as JSON with one DNS record (<a href="/docs/webhooks/">docs</a>). An <a href="/tools/email-tester/">email tester</a>. Confirm many domains with one email (<a href="/confirm/">/confirm/</a>). A "Send me a test" button and a "Mail not arriving?" check. Higher limits for people with many domains. A blog and catch-all guides for Google Workspace and Microsoft 365.</span></li>
+                        <li><time>Dec 2026</time><span>Webhooks: get every email as JSON with one DNS record, for the whole domain or per address (<a href="/docs/webhooks/">docs</a>), also in the <a href="/setup/">record builder</a>. An <a href="/tools/email-tester/">email tester</a>. Confirm many domains with one email (<a href="/confirm/">/confirm/</a>). A "Send me a test" button and a "Mail not arriving?" check. Higher limits for people with many domains. A blog and catch-all guides for Google Workspace and Microsoft 365.</span></li>
                         <li><time>Nov 2026</time><span>Added rules for single addresses, the record builder, and a button to send the confirmation email yourself.</span></li>
                         <li><time>Nov 2026</time><span>Shortened how long anything is kept: waiting mail 24 hours, logs 7 days. Removed Google Analytics from this site.</span></li>
                         <li><time>Nov 2026</time><span>Moved to a new server with a proper mail setup, so forwarded mail is signed and far less likely to be marked as spam.</span></li>
@@ -479,10 +479,11 @@
                         html += item('success', `Forwards to <span class="mono">${esc(forward.value)}</span>`);
                     }
                     const hook = data.webhook;
-                    if (hook && hook.valid) {
-                        html += item(hook.verified ? 'success' : 'info', `Posts each email to <span class="mono">${esc(hook.url)}</span>` +
-                            (hook.verified ? ' (verified)' : ''), hook.verified ? 'success' : 'warning');
-                    }
+                    (data.webhooks || []).filter((w) => w.valid).forEach((w) => {
+                        const what = w.for === '*' ? 'Posts each email' : `Posts <span class="mono">${esc(w.for)}@${esc(data.domain)}</span>`;
+                        html += item(w.verified ? 'success' : 'info', `${what} to <span class="mono">${esc(w.url)}</span>` +
+                            (w.verified ? ' (verified)' : ' (not verified yet)'), w.verified ? 'success' : 'warning');
+                    });
 
                     // Specific problems found, each with what to change
                     (data.issues || []).forEach((issue) => {
@@ -492,7 +493,7 @@
                     });
 
                     const rules = data.rules || {routes: [], block: [], only: []};
-                    (rules.routes || []).forEach((rt) => {
+                    (rules.routes || []).filter((rt) => !/^https:\/\//i.test(rt.to)).forEach((rt) => {
                         html += item('success', `Route: <span class="mono">${esc(rt.address)}</span> → <span class="mono">${esc(rt.to)}</span>`);
                     });
                     if ((rules.block || []).length) {
@@ -509,7 +510,7 @@
                     }
                     const targets = data.targets || [];
                     const waiting = targets.filter((t) => !t.confirmed);
-                    if (data.status === 'ready' && hook && hook.valid && !hook.verified) {
+                    if (data.status === 'ready' && (data.webhooks || []).some((w) => w.valid && !w.verified)) {
                         html += `<div class="result-item confirm"><div></div><div><b>Last step: verify the webhook</b>` +
                             `<span class="fix">We send it a one-time challenge; it has to answer with the challenge value. <a href="/docs/webhooks/">How to answer it</a>.</span>` +
                             `<button class="btn small" id="verify-hook">Verify webhook</button><div id="hook-out"></div></div></div>`;

@@ -329,6 +329,8 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
             for err in cfg.errors:
                 _issue(issues, 'warning', err)
             for name, target in cfg.routes:
+                if target.lower().startswith('https://'):
+                    continue          # per-address webhook, checked with the other webhooks below
                 tdom = target.rsplit('@', 1)[1].lower()
                 if tdom == domain or tdom.endswith('.' + domain):
                     _issue(issues, 'error',
@@ -362,7 +364,7 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
                 if m:
                     opt[m.group(1)] = m.group(2)
             current['config'] = {
-                'forward': cfg.forward, 'routes': [[n, t] for n, t in cfg.routes],
+                'forward': cfg.forward, 'webhook': cfg.webhook, 'routes': [[n, t] for n, t in cfg.routes],
                 'block': cfg.block, 'only': cfg.only,
                 'limit': opt.get('limit'), 'spam': opt.get('spam'), 'size': opt.get('size'),
             }
@@ -393,27 +395,37 @@ def check_domain(raw_domain, is_dkim_enabled=None, is_abuse_blocked=None):
     mx_ok = result['mx_record'].get('valid', False)
     forward_ok = forward_to is not None
 
-    # Webhook (catchall-webhook=https://...): checked here, verified by a challenge
+    # Webhooks (catchall-webhook=https://..., and catchall-route=name:https://...):
+    # checked here, verified by a challenge. result['webhooks'] lists each one;
+    # result['webhook'] sums them up (valid / verified only if all are).
     webhook_ok = False
     if exists:
         try:
             from routing import parse_txt
-            hook = parse_txt(_txt_values(res, domain)).webhook
+            hooks = parse_txt(_txt_values(res, domain)).webhooks()
         except Exception:
-            hook = None
-        if hook:
+            hooks = []
+        if hooks:
             import webhook as _wh
-            info = {'url': hook, 'valid': True, 'verified': False, 'problem': None}
-            try:
-                host, _ = _wh.check_url(hook)
-                _wh.public_address(host)
-                info['verified'] = _wh.is_verified(domain, hook)
-            except _wh.WebhookError as e:
-                info['valid'], info['problem'] = False, str(e)
-                _issue(issues, 'error', f"Webhook URL problem: {e}")
-            result['webhook'] = info
-            webhook_ok = info['valid']
-            if info['valid'] and not info['verified']:
+            infos = []
+            for url, label in hooks:
+                info = {'url': url, 'for': label, 'valid': True, 'verified': False, 'problem': None}
+                try:
+                    host, _ = _wh.check_url(url)
+                    _wh.public_address(host)
+                    info['verified'] = _wh.is_verified(domain, url)
+                except _wh.WebhookError as e:
+                    info['valid'], info['problem'] = False, str(e)
+                    where = 'Webhook URL' if label == '*' else f"Webhook URL for {label}@{domain}"
+                    _issue(issues, 'error', f"{where} problem: {e}")
+                infos.append(info)
+            result['webhooks'] = infos
+            main = next((i for i in infos if i['for'] == '*'), None)
+            result['webhook'] = {'url': main['url'] if main else None, 'domain_wide': bool(main),
+                                 'valid': all(i['valid'] for i in infos),
+                                 'verified': all(i['verified'] for i in infos), 'problem': None}
+            webhook_ok = bool(main and main['valid'])
+            if any(i['valid'] and not i['verified'] for i in infos):
                 _issue(issues, 'info', "One step left for the webhook: it has to answer a one-time challenge. "
                                        "Use the Verify webhook button below; the docs show the two lines it takes.")
 
