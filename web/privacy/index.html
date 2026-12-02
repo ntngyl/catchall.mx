@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy: What catchall.mx Keeps and for How Long</title>
+    <meta name="description" content="Everything the free email forwarder keeps, why and for how long: mail passes through, logs last 7 days, mailboxes are stored as fingerprints, no tracking.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://catchall.mx/privacy/">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://catchall.mx/privacy/">
+    <meta property="og:title" content="Privacy: What catchall.mx Keeps and for How Long">
+    <meta property="og:description" content="Everything the free email forwarder keeps, why and for how long: mail passes through, logs last 7 days, mailboxes are stored as fingerprints, no tracking.">
+    <meta property="og:image" content="https://catchall.mx/og-image.png">
+    <meta property="og:site_name" content="CatchAll.mx">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
+    <link rel="stylesheet" href="/site.css?v=9">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Privacy", "item": "https://catchall.mx/privacy/"}]}</script>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap">
+            <a class="logo" href="/"><i></i>catchall.mx</a>
+            <nav><a href="/#setup">How it works</a><a href="/guides/">Setup guides</a><a href="/tools/">DNS tools</a><a href="/blog/">Blog</a><a class="cta" href="/setup/">Record builder</a></nav>
+        </div>
+    </header>
+    <main>
+        <section class="head"><div class="wrap">
+            <p class="crumbs"><a href="/">catchall.mx</a></p>
+            <h1>Privacy</h1>
+            <p class="lede">catchall.mx forwards mail; it does not keep it. This page lists everything the service does keep, why, and for how long. Last reviewed 2 December 2026.</p>
+
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>What is kept, and for how long<small>The complete list.</small></h2>
+            <div class="body">
+
+                <p>Mail passes through: we look up your domain's DNS to see where a message goes, check the sender, forward it,
+                and delete our copy once the receiving mail server has accepted it. Everything that stays behind, even briefly, is in this table.</p>
+                <table><tr><td><b>Mail on its way through</b></td><td>While a message is being delivered it sits in the mail server's queue. Normally that is seconds. If the receiving side is down, it waits there and is retried for up to 5 days, then returned to the sender.</td></tr><tr><td><b>Mail for a mailbox that has not confirmed yet</b></td><td>Kept until the mailbox owner clicks the confirmation link, then delivered. Deleted after 24 hours if nobody does.</td></tr><tr><td><b>Suspected forgeries</b></td><td>A message that fails the sender checks <em>and</em> looks like spam is held back instead of forwarded, for 7 days at most, then deleted. Only the confirmed mailbox for that domain can release it.</td></tr><tr><td><b>Mail-server logs</b></td><td>For each message: sender and recipient addresses, the forwarding address, the sending server's IP address, size, time and result. Used to fix delivery problems and stop abuse. Deleted after 7 days.</td></tr><tr><td><b>Which domains are set up</b></td><td>The domain name and when it was confirmed. Each confirmed mailbox is stored as a fingerprint (a one-way hash), not as the address. Until a confirmation link is clicked, the pending link and the address it went to are kept, for 24 hours at most.</td></tr><tr><td><b>Counters</b></td><td>How many emails each domain and each mailbox received today, for the limits; mailboxes are counted by fingerprint. Counters expire after a day or less. Rate limits on the website count by a fingerprint of your IP address, for an hour.</td></tr><tr><td><b>Blocks and abuse reports</b></td><td>When a mailbox owner clicks Block, that domain and mailbox are kept so the block keeps working. Abuse reports sent through the site (the domain, what you wrote, and the email address you gave) are kept for review, the most recent 500. Domains and forwarding addresses blocked for abuse are kept on a block list.</td></tr><tr><td><b>DKIM keys</b></td><td>If you turn on signing with your domain's own key, the private key is kept on the server, because signing needs it.</td></tr><tr><td><b>Webhooks</b></td><td>A fingerprint of the domain and URL, for 30 days after the last delivery, to remember that the endpoint answered its challenge. The signing secret is calculated each time, not stored.</td></tr><tr><td><b>Email tester</b></td><td>The verdict for your test (SPF, DKIM, DMARC, spam score), for 24 hours, so the report link works. The message itself is analysed and discarded.</td></tr><tr><td><b>Website visits</b></td><td>The web server logs each request: a shortened IP address (1.2.3.4 is logged as 1.2.3.0), the page, the time, the browser's name and the referring page. These logs feed private visitor counts and are deleted after 90 days.</td></tr></table>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>What we do not do</h2>
+            <div class="body">
+<ul><li>Read, analyse or keep what your mail says. Spam filtering is automatic and happens on our own server.</li><li>Add tracking pixels, rewrite links or insert anything into the message, apart from the standard headers forwarding requires.</li><li>Sell, share or rent addresses, domains or anything else. There are no advertisers and no partners.</li><li>Use analytics scripts, tracking cookies or third-party code on this site. The only cookie is the administrator's sign-in for the private stats page.</li><li>Ask for an account, a name or a password, so there is no profile to leak.</li></ul>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Who else sees anything</h2>
+            <div class="body">
+
+                <p>No one receives your messages from us, apart from the mailbox or webhook you set up. Two kinds of lookups do leave the server, as with any mail server that filters spam:</p>
+                <ul>
+                    <li><b>Blocklists.</b> The sending server's IP address, and the domains of links in a message, are looked up in public blocklists (Spamhaus, SpamCop, Mailspike and others) over DNS.</li>
+                    <li><b>Spam fingerprints.</b> The spam filter (rspamd) compares one-way fingerprints of message text and attachments with rspamd.com's shared database of known spam. The fingerprints cannot be turned back into the text, and the text itself is never sent.</li>
+                </ul>
+                <p>The server is a virtual machine rented from RackNerd, in the United States. Like any hosting company, they could in principle access what is on it.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Your rights, without an account</h2>
+            <div class="body">
+
+                <ul>
+                    <li><b>Stop forwarding:</b> remove the <code>catchall-forward</code> or <code>catchall-webhook</code> record, or point the MX record elsewhere. Nothing new arrives from that moment.</li>
+                    <li><b>Refuse a domain's mail:</b> use the Block link in the confirmation email. That domain can then never forward to your mailbox.</li>
+
+                </ul>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Open source</h2>
+            <div class="body">
+
+                <p>You do not have to take this page on trust: the code that handles mail is <a href="https://github.com/ntngyl/catchall.mx">public on GitHub</a>, and the service's current state is on the <a href="/status/">status page</a>. If this policy changes, the date at the top changes, and the change is in the code history.</p>
+            </div>
+        </div></section>
+    </main>
+    <footer>
+        <div class="wrap">
+            <span>catchall.mx is a small, free email forwarder.</span>
+            <nav>
+                <a href="/guides/">Setup guides</a>
+                <a href="/tools/">DNS tools</a>
+                <a href="/blog/">Blog</a>
+                <a href="/compare/">Compare</a>
+                <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
+                <a href="/report">Report abuse</a>
+                <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
+            </nav>
+        </div>
+    </footer>
+    <script src="/tools.js?v=9" defer></script>
+</body>
+</html>

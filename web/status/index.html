@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status: Is catchall.mx Working?</title>
+    <meta name="description" content="Live status of the free catchall.mx email forwarder: each part checked every minute, uptime for the last 30 days, emails handled per day and incidents.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://catchall.mx/status/">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://catchall.mx/status/">
+    <meta property="og:title" content="Status: Is catchall.mx Working?">
+    <meta property="og:description" content="Live status of the free catchall.mx email forwarder: each part checked every minute, uptime for the last 30 days, emails handled per day and incidents.">
+    <meta property="og:image" content="https://catchall.mx/og-image.png">
+    <meta property="og:site_name" content="CatchAll.mx">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
+    <link rel="stylesheet" href="/site.css?v=9">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Status", "item": "https://catchall.mx/status/"}]}</script>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap">
+            <a class="logo" href="/"><i></i>catchall.mx</a>
+            <nav><a href="/#setup">How it works</a><a href="/guides/">Setup guides</a><a href="/tools/">DNS tools</a><a href="/blog/">Blog</a><a class="cta" href="/setup/">Record builder</a></nav>
+        </div>
+    </header>
+    <main>
+        <section class="head"><div class="wrap">
+            <p class="crumbs"><a href="/">catchall.mx</a></p>
+            <h1>Status</h1>
+            <p class="lede">Is catchall.mx working right now? Each part of the service is checked every minute, and this page shows the results.</p>
+
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Right now</h2>
+            <div class="body">
+
+                <div class="res"><div class="res-head" id="st-head"><span class="ic" id="st-ic">…</span><div><b id="st-title">Loading…</b><span class="kind" id="st-when"></span></div></div>
+                <div id="st-checks"></div><div id="st-queue"></div></div>
+                <p class="soft">This page runs on the same server as the service. If it does not load at all, the server itself is down: mail sent meanwhile waits at the sending servers and is delivered when it is back.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Last 30 days<small>Share of checks that passed, per day.</small></h2>
+            <div class="body">
+
+                <div class="bars" id="st-bars"></div>
+                <p class="soft" id="st-uptime"></p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Last 7 days<small>Emails handled per day.</small></h2>
+            <div class="body">
+
+                <table id="st-days"></table>
+                <p class="soft" id="st-last"></p>
+                <p class="soft">Refused or dropped: mail turned away by the spam and blocklist checks, sent to addresses a domain does not accept, or dropped as spam. Only these totals are published; nothing about individual messages.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>Incidents and maintenance<small>Written up by hand, newest first.</small></h2>
+            <div class="body">
+<h3>Planned restart for security updates</h3><p><time datetime="2026-12-01">1 December 2026</time>. The server was restarted to apply kernel and security updates. Mail arriving in those few minutes was retried by the senders and delivered afterwards.</p><h3>Moved to a new server</h3><p><time datetime="2026-11-24">24 November 2026</time>. The service moved to the server it runs on now.</p>
+            </div>
+        </div></section>        <section class="sec"><div class="wrap">
+            <h2>About these numbers</h2>
+            <div class="body">
+
+                <p>Checked every minute: that the server accepts mail, the domain rules check answers, the spam filter, the database,
+                DNS lookups (needed to find where mail goes) and the website. The code is <a href="https://github.com/ntngyl/catchall.mx/blob/main/status_check.py">status_check.py</a>; the raw data is at <a href="/status.json">/status.json</a>.
+                For what is kept about mail, see <a href="/privacy/">Privacy</a>.</p>
+            </div>
+        </div></section>
+        <script>
+        (function () {
+            const $ = (id) => document.getElementById(id);
+            const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            const ago = (secs) => secs < 90 ? 'just now' : secs < 5400 ? `${Math.round(secs / 60)} minutes ago` : secs < 172800 ? `${Math.round(secs / 3600)} hours ago` : `${Math.round(secs / 86400)} days ago`;
+            const dur = (s) => s >= 86400 ? `${Math.floor(s / 86400)} days` : s >= 3600 ? `${Math.floor(s / 3600)} hours` : `${Math.floor(s / 60)} minutes`;
+            async function load() {
+                let d;
+                try { d = await (await fetch('/status.json', {cache: 'no-store'})).json(); }
+                catch (e) { $('st-head').className = 'res-head warning'; $('st-title').textContent = 'Could not load the status data.'; return; }
+                const age = Math.round(Date.now() / 1000 - d.updated);
+                const stale = age > 300;
+                const ok = d.ok && !stale;
+                $('st-head').className = 'res-head ' + (ok ? 'success' : 'error');
+                $('st-ic').textContent = ok ? '✓' : '✗';
+                $('st-title').textContent = stale ? 'Status checks have stopped reporting. Something may be wrong.'
+                    : ok ? 'All systems working.' : 'Some parts are not working right now.';
+                $('st-when').textContent = `Checked ${ago(age)}. Server running for ${dur(d.server_uptime)}.`;
+                $('st-checks').innerHTML = d.checks.map((c) =>
+                    `<div class="note ${c.ok ? 'success' : 'error'}"><span class="ic">${c.ok ? '✓' : '✗'}</span><div><b>${esc(c.name)}</b> ${c.ok ? 'Working.' : 'Not responding.'}</div></div>`).join('');
+                const q = d.queue || {};
+                $('st-queue').innerHTML = q.waiting == null ? '' :
+                    `<div class="note ${q.deferred > 20 ? 'warning' : 'success'}"><span class="ic">${q.deferred > 20 ? '!' : '✓'}</span><div><b>Mail queue</b> ${q.waiting} message${q.waiting === 1 ? '' : 's'} in transit, ${q.deferred} waiting for a retry.</div></div>`;
+                const hist = (d.history || []).filter((h) => h.checks);
+                const total = hist.reduce((a, h) => a + h.checks, 0);
+                const up = total ? hist.reduce((a, h) => a + h.checks * h.uptime / 100, 0) / total * 100 : null;
+                $('st-uptime').textContent = up == null ? 'Measured since 2 December 2026.' : `${up.toFixed(2)}% of checks passed over the last ${hist.length} day${hist.length === 1 ? '' : 's'} (measured since 2 December 2026).`;
+                $('st-bars').innerHTML = (d.history || []).map((h) => {
+                    const cls = h.uptime == null ? 'none' : h.uptime >= 99.5 ? 'good' : h.uptime >= 95 ? 'warn' : 'bad';
+                    return `<span class="bar ${cls}" title="${esc(h.day)}: ${h.uptime == null ? 'no data' : h.uptime + '%'}"></span>`;
+                }).join('');
+                const max = Math.max(1, ...d.days.map((x) => x.delivered + x.refused));
+                $('st-days').innerHTML = '<tr><th>Day</th><th>Delivered</th><th>Refused or dropped</th></tr>' + d.days.map((x) =>
+                    `<tr><td>${esc(x.day)}</td><td>${x.delivered}</td><td>${x.refused}</td></tr>`).join('');
+                $('st-last').textContent = d.last_delivery ? `Last email delivered: ${d.last_delivery} UTC.` : '';
+            }
+            load(); setInterval(load, 60000);
+        })();
+        </script>
+    </main>
+    <footer>
+        <div class="wrap">
+            <span>catchall.mx is a small, free email forwarder.</span>
+            <nav>
+                <a href="/guides/">Setup guides</a>
+                <a href="/tools/">DNS tools</a>
+                <a href="/blog/">Blog</a>
+                <a href="/compare/">Compare</a>
+                <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
+                <a href="/report">Report abuse</a>
+                <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
+            </nav>
+        </div>
+    </footer>
+    <script src="/tools.js?v=9" defer></script>
+</body>
+</html>

@@ -291,14 +291,14 @@
                 <h2>What happens to your mail<small>Short version: it passes through.</small></h2>
                 <div class="body">
                     <p class="lead">A message arrives. We look up your domain's DNS to see where it goes, run it through a spam filter on our own server, forward it, and delete our copy once your mail provider has accepted it.</p>
-                    <p class="soft">No part of a message is sent to anyone else.</p>
+                    <p class="soft">No message is passed on to anyone except you. The spam filter only compares one-way fingerprints with a shared spam database. <a href="/privacy/">Everything we keep, and for how long</a>.</p>
                     <div class="two">
                         <div>
                             <h3>What we keep</h3>
                             <ul>
                                 <li><b>Confirmed status</b> of your domain, with each mailbox stored as a fingerprint.</li>
                                 <li><b>A daily count</b> of emails per domain, for the limit.</li>
-                                <li><b>Delivery logs</b> (domain, destination, time) for 7 days.</li>
+                                <li><b>Mail-server logs</b> (sender, recipient, destination, time) for 7 days.</li>
                                 <li><b>Waiting mail</b> for an unconfirmed mailbox, 24 hours at most.</li>
                                 <li><b>Suspected forgeries</b>, held 7 days at most.</li>
                             </ul>
@@ -309,7 +309,7 @@
                                 <li>Read or analyse what your mail says.</li>
                                 <li>Add tracking pixels or rewrite links.</li>
                                 <li>Sell or share addresses.</li>
-                                <li>Track you on this site. No analytics, no cookies.</li>
+                                <li>Track you on this site. No analytics scripts, no cookies; the server log keeps only a shortened IP address.</li>
                                 <li>Ask for an account, so there is no profile to leak.</li>
                             </ul>
                         </div>
@@ -383,6 +383,8 @@
                 <a href="/blog/">Blog</a>
                 <a href="/compare/">Compare</a>
                 <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
                 <a href="/dkim/setup">DKIM</a>
                 <a href="/report">Report abuse</a>
                 <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>

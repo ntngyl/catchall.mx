@@ -16,7 +16,7 @@
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
     <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
-    <link rel="stylesheet" href="/site.css?v=8">
+    <link rel="stylesheet" href="/site.css?v=9">
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "DKIM checker and validator", "url": "https://catchall.mx/tools/dkim-checker/", "description": "Free DKIM checker and validator. Tests a domain's DKIM record by selector, or tries the common selectors for you, and checks key length, truncation and stray quote marks.", "applicationCategory": "DeveloperApplication", "operatingSystem": "Any", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How do I test my DKIM record?", "acceptedAnswer": {"@type": "Answer", "text": "Enter your domain above, with the selector if you know it. The checker looks up selector._domainkey.yourdomain, checks that the key is complete, long enough and not revoked, and shows the record. Without a selector it tries about thirty common ones."}}, {"@type": "Question", "name": "How do I verify the DKIM signature on an email?", "acceptedAnswer": {"@type": "Answer", "text": "Open the received message and view its original source (in Gmail: the three-dot menu, then Show original). Look for the Authentication-Results header: dkim=pass header.d=yourdomain.com means the signature verified. dkim=fail or dkim=neutral means it did not, and the s= value in the DKIM-Signature header is the selector to check here."}}, {"@type": "Question", "name": "Why does DKIM fail when the record looks right?", "acceptedAnswer": {"@type": "Answer", "text": "Most often the published key is not the one the sending service signs with: the service rotated its key, or the record was pasted with a missing end or stray quote marks. Mail can also fail DKIM when something changes it after signing, such as a mailing list or a security gateway adding a footer."}}, {"@type": "Question", "name": "What is a DKIM selector and how do I find mine?", "acceptedAnswer": {"@type": "Answer", "text": "The selector names which key signed a message, so a domain can have one key per sending service. It is the s= value in an email's DKIM-Signature header. Google Workspace uses google by default and Microsoft 365 uses selector1 and selector2."}}, {"@type": "Question", "name": "Is a 1024-bit DKIM key still OK?", "acceptedAnswer": {"@type": "Answer", "text": "It verifies, but 2048 bits is the current recommendation. If your provider offers 2048, switch when convenient."}}]}</script>
     <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "DNS tools", "item": "https://catchall.mx/tools/"}, {"@type": "ListItem", "position": 3, "name": "DKIM checker", "item": "https://catchall.mx/tools/dkim-checker/"}]}</script>
@@ -95,11 +95,13 @@
                 <a href="/blog/">Blog</a>
                 <a href="/compare/">Compare</a>
                 <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
                 <a href="/report">Report abuse</a>
                 <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
             </nav>
         </div>
     </footer>
-    <script src="/tools.js?v=8" defer></script>
+    <script src="/tools.js?v=9" defer></script>
 </body>
 </html>

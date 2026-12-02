@@ -19,7 +19,7 @@ from datetime import date
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SITE = 'https://catchall.mx'
 MX_HOST = 'mail.catchall.mx'
-CSS_VERSION = "8"
+CSS_VERSION = "9"
 esc = html.escape
 
 FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' "
@@ -101,6 +101,8 @@ def page(path, title, description, body, here='', ld=(), index=True):
                 <a href="/blog/">Blog</a>
                 <a href="/compare/">Compare</a>
                 <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
                 <a href="/report">Report abuse</a>
                 <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
             </nav>
@@ -1411,11 +1413,153 @@ def build_webhook_docs():
          body, '', ld=[q_ld, crumbs_ld([('catchall.mx', '/'), ('Webhooks', '/docs/webhooks/')])])
 
 
+
+# ------------------------------------------------------------------ privacy and status (trust pages)
+
+PRIVACY_REVIEWED = '2 December 2026'
+
+PRIVACY_KEPT = [
+    ('Mail on its way through', 'While a message is being delivered it sits in the mail server\'s queue. Normally that is seconds. If the receiving side is down, it waits there and is retried for up to 5 days, then returned to the sender.'),
+    ('Mail for a mailbox that has not confirmed yet', 'Kept until the mailbox owner clicks the confirmation link, then delivered. Deleted after 24 hours if nobody does.'),
+    ('Suspected forgeries', 'A message that fails the sender checks <em>and</em> looks like spam is held back instead of forwarded, for 7 days at most, then deleted. Only the confirmed mailbox for that domain can release it.'),
+    ('Mail-server logs', 'For each message: sender and recipient addresses, the forwarding address, the sending server\'s IP address, size, time and result. Used to fix delivery problems and stop abuse. Deleted after 7 days.'),
+    ('Which domains are set up', 'The domain name and when it was confirmed. Each confirmed mailbox is stored as a fingerprint (a one-way hash), not as the address. Until a confirmation link is clicked, the pending link and the address it went to are kept, for 24 hours at most.'),
+    ('Counters', 'How many emails each domain and each mailbox received today, for the limits; mailboxes are counted by fingerprint. Counters expire after a day or less. Rate limits on the website count by a fingerprint of your IP address, for an hour.'),
+    ('Blocks and abuse reports', 'When a mailbox owner clicks Block, that domain and mailbox are kept so the block keeps working. Abuse reports sent through the site (the domain, what you wrote, and the email address you gave) are kept for review, the most recent 500. Domains and forwarding addresses blocked for abuse are kept on a block list.'),
+    ('DKIM keys', 'If you turn on signing with your domain\'s own key, the private key is kept on the server, because signing needs it.'),
+    ('Webhooks', 'A fingerprint of the domain and URL, for 30 days after the last delivery, to remember that the endpoint answered its challenge. The signing secret is calculated each time, not stored.'),
+    ('Email tester', 'The verdict for your test (SPF, DKIM, DMARC, spam score), for 24 hours, so the report link works. The message itself is analysed and discarded.'),
+    ('Website visits', 'The web server logs each request: a shortened IP address (1.2.3.4 is logged as 1.2.3.0), the page, the time, the browser\'s name and the referring page. These logs feed private visitor counts and are deleted after 90 days.'),
+]
+
+# Shown once privacy@catchall.mx forwards somewhere (it does not yet): set to the <li> below.
+PRIVACY_CONTACT = ''
+# PRIVACY_CONTACT = ('                    <li><b>Ask what we hold, or ask us to delete it:</b> email <a href="mailto:privacy@catchall.mx">privacy@catchall.mx</a>. '
+#                    'As there are no accounts, we will ask you to show that the domain or mailbox is yours, usually by adding a TXT record or replying from the mailbox.</li>')
+
+PRIVACY_NOT = [
+    'Read, analyse or keep what your mail says. Spam filtering is automatic and happens on our own server.',
+    'Add tracking pixels, rewrite links or insert anything into the message, apart from the standard headers forwarding requires.',
+    'Sell, share or rent addresses, domains or anything else. There are no advertisers and no partners.',
+    'Use analytics scripts, tracking cookies or third-party code on this site. The only cookie is the administrator\'s sign-in for the private stats page.',
+    'Ask for an account, a name or a password, so there is no profile to leak.',
+]
+
+
+def build_privacy():
+    crumb = [('catchall.mx', '/')]
+    body = head(crumb, 'Privacy',
+                'catchall.mx forwards mail; it does not keep it. This page lists everything the service does keep, '
+                f'why, and for how long. Last reviewed {PRIVACY_REVIEWED}.')
+    rows = ''.join(f'<tr><td><b>{k}</b></td><td>{v}</td></tr>' for k, v in PRIVACY_KEPT)
+    body += sec('What is kept, and for how long', f'''
+                <p>Mail passes through: we look up your domain\'s DNS to see where a message goes, check the sender, forward it,
+                and delete our copy once the receiving mail server has accepted it. Everything that stays behind, even briefly, is in this table.</p>
+                <table>{rows}</table>''', 'The complete list.')
+    body += sec('What we do not do', '<ul>' + ''.join(f'<li>{x}</li>' for x in PRIVACY_NOT) + '</ul>')
+    body += sec('Who else sees anything', '''
+                <p>No one receives your messages from us, apart from the mailbox or webhook you set up. Two kinds of lookups do leave the server, as with any mail server that filters spam:</p>
+                <ul>
+                    <li><b>Blocklists.</b> The sending server\'s IP address, and the domains of links in a message, are looked up in public blocklists (Spamhaus, SpamCop, Mailspike and others) over DNS.</li>
+                    <li><b>Spam fingerprints.</b> The spam filter (rspamd) compares one-way fingerprints of message text and attachments with rspamd.com\'s shared database of known spam. The fingerprints cannot be turned back into the text, and the text itself is never sent.</li>
+                </ul>
+                <p>The server is a virtual machine rented from RackNerd, in the United States. Like any hosting company, they could in principle access what is on it.</p>''')
+    body += sec('Your rights, without an account', f'''
+                <ul>
+                    <li><b>Stop forwarding:</b> remove the <code>catchall-forward</code> or <code>catchall-webhook</code> record, or point the MX record elsewhere. Nothing new arrives from that moment.</li>
+                    <li><b>Refuse a domain\'s mail:</b> use the Block link in the confirmation email. That domain can then never forward to your mailbox.</li>
+{PRIVACY_CONTACT}
+                </ul>''')
+    body += sec('Open source', '''
+                <p>You do not have to take this page on trust: the code that handles mail is <a href="https://github.com/ntngyl/catchall.mx">public on GitHub</a>, and the service\'s current state is on the <a href="/status/">status page</a>. If this policy changes, the date at the top changes, and the change is in the code history.</p>''')
+    page('privacy', 'Privacy: What catchall.mx Keeps and for How Long',
+         'Everything the free email forwarder keeps, why and for how long: mail passes through, logs last 7 days, mailboxes are stored as fingerprints, no tracking.',
+         body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Privacy', '/privacy/')])])
+
+
+# Incidents are written by hand, newest first: (date, title, what happened).
+INCIDENTS = [
+    ('2026-12-01', 'Planned restart for security updates',
+     'The server was restarted to apply kernel and security updates. Mail arriving in those few minutes was retried by the senders and delivered afterwards.'),
+    ('2026-11-24', 'Moved to a new server',
+     'The service moved to the server it runs on now.'),
+]
+
+STATUS_JS = '''
+        <script>
+        (function () {
+            const $ = (id) => document.getElementById(id);
+            const esc = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (c) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+            const ago = (secs) => secs < 90 ? 'just now' : secs < 5400 ? `${Math.round(secs / 60)} minutes ago` : secs < 172800 ? `${Math.round(secs / 3600)} hours ago` : `${Math.round(secs / 86400)} days ago`;
+            const dur = (s) => s >= 86400 ? `${Math.floor(s / 86400)} days` : s >= 3600 ? `${Math.floor(s / 3600)} hours` : `${Math.floor(s / 60)} minutes`;
+            async function load() {
+                let d;
+                try { d = await (await fetch('/status.json', {cache: 'no-store'})).json(); }
+                catch (e) { $('st-head').className = 'res-head warning'; $('st-title').textContent = 'Could not load the status data.'; return; }
+                const age = Math.round(Date.now() / 1000 - d.updated);
+                const stale = age > 300;
+                const ok = d.ok && !stale;
+                $('st-head').className = 'res-head ' + (ok ? 'success' : 'error');
+                $('st-ic').textContent = ok ? '✓' : '✗';
+                $('st-title').textContent = stale ? 'Status checks have stopped reporting. Something may be wrong.'
+                    : ok ? 'All systems working.' : 'Some parts are not working right now.';
+                $('st-when').textContent = `Checked ${ago(age)}. Server running for ${dur(d.server_uptime)}.`;
+                $('st-checks').innerHTML = d.checks.map((c) =>
+                    `<div class="note ${c.ok ? 'success' : 'error'}"><span class="ic">${c.ok ? '✓' : '✗'}</span><div><b>${esc(c.name)}</b> ${c.ok ? 'Working.' : 'Not responding.'}</div></div>`).join('');
+                const q = d.queue || {};
+                $('st-queue').innerHTML = q.waiting == null ? '' :
+                    `<div class="note ${q.deferred > 20 ? 'warning' : 'success'}"><span class="ic">${q.deferred > 20 ? '!' : '✓'}</span><div><b>Mail queue</b> ${q.waiting} message${q.waiting === 1 ? '' : 's'} in transit, ${q.deferred} waiting for a retry.</div></div>`;
+                const hist = (d.history || []).filter((h) => h.checks);
+                const total = hist.reduce((a, h) => a + h.checks, 0);
+                const up = total ? hist.reduce((a, h) => a + h.checks * h.uptime / 100, 0) / total * 100 : null;
+                $('st-uptime').textContent = up == null ? 'Measured since 2 December 2026.' : `${up.toFixed(2)}% of checks passed over the last ${hist.length} day${hist.length === 1 ? '' : 's'} (measured since 2 December 2026).`;
+                $('st-bars').innerHTML = (d.history || []).map((h) => {
+                    const cls = h.uptime == null ? 'none' : h.uptime >= 99.5 ? 'good' : h.uptime >= 95 ? 'warn' : 'bad';
+                    return `<span class="bar ${cls}" title="${esc(h.day)}: ${h.uptime == null ? 'no data' : h.uptime + '%'}"></span>`;
+                }).join('');
+                const max = Math.max(1, ...d.days.map((x) => x.delivered + x.refused));
+                $('st-days').innerHTML = '<tr><th>Day</th><th>Delivered</th><th>Refused or dropped</th></tr>' + d.days.map((x) =>
+                    `<tr><td>${esc(x.day)}</td><td>${x.delivered}</td><td>${x.refused}</td></tr>`).join('');
+                $('st-last').textContent = d.last_delivery ? `Last email delivered: ${d.last_delivery} UTC.` : '';
+            }
+            load(); setInterval(load, 60000);
+        })();
+        </script>'''
+
+
+def build_status():
+    crumb = [('catchall.mx', '/')]
+    body = head(crumb, 'Status',
+                'Is catchall.mx working right now? Each part of the service is checked every minute, and this page shows the results.')
+    body += sec('Right now', '''
+                <div class="res"><div class="res-head" id="st-head"><span class="ic" id="st-ic">…</span><div><b id="st-title">Loading…</b><span class="kind" id="st-when"></span></div></div>
+                <div id="st-checks"></div><div id="st-queue"></div></div>
+                <p class="soft">This page runs on the same server as the service. If it does not load at all, the server itself is down: mail sent meanwhile waits at the sending servers and is delivered when it is back.</p>''')
+    body += sec('Last 30 days', '''
+                <div class="bars" id="st-bars"></div>
+                <p class="soft" id="st-uptime"></p>''', 'Share of checks that passed, per day.')
+    body += sec('Last 7 days', '''
+                <table id="st-days"></table>
+                <p class="soft" id="st-last"></p>
+                <p class="soft">Refused or dropped: mail turned away by the spam and blocklist checks, sent to addresses a domain does not accept, or dropped as spam. Only these totals are published; nothing about individual messages.</p>''', 'Emails handled per day.')
+    items = ''.join(f'<h3>{esc(t)}</h3><p><time datetime="{d}">{nice_date(d)}</time>. {esc(x)}</p>' for d, t, x in INCIDENTS)
+    body += sec('Incidents and maintenance', items or '<p>None so far.</p>', 'Written up by hand, newest first.')
+    body += sec('About these numbers', '''
+                <p>Checked every minute: that the server accepts mail, the domain rules check answers, the spam filter, the database,
+                DNS lookups (needed to find where mail goes) and the website. The code is <a href="https://github.com/ntngyl/catchall.mx/blob/main/status_check.py">status_check.py</a>; the raw data is at <a href="/status.json">/status.json</a>.
+                For what is kept about mail, see <a href="/privacy/">Privacy</a>.</p>''')
+    body += STATUS_JS
+    page('status', 'Status: Is catchall.mx Working?',
+         'Live status of the free catchall.mx email forwarder: each part checked every minute, uptime for the last 30 days, emails handled per day and incidents.',
+         body, '', ld=[crumbs_ld([('catchall.mx', '/'), ('Status', '/status/')])])
+
 if __name__ == '__main__':
     build_tools()
     build_tester()
     build_webhook_docs()
     build_confirm()
+    build_privacy()
+    build_status()
     build_guides()
     build_compare()
     build_articles()
