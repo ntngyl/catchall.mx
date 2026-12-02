@@ -1,0 +1,13 @@
+[Unit]
+Description=catchall.mx nightly backup bundle (encrypted, pulled by the backup server)
+After=redis-server.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/catchall-backup-prepare
+Nice=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+ReadWritePaths=/var/backups/catchall

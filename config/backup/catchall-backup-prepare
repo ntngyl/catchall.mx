@@ -1,0 +1,75 @@
+#!/bin/bash
+# catchall.mx nightly backup, pull model.
+#
+# Builds ONE encrypted file in /var/backups/catchall/ that the backup server downloads
+# over SSH as user "bkpull", which can only read that folder (rrsync -ro).
+# This server never logs in to the backup server, so a compromise here cannot
+# delete or overwrite the backups.
+#
+# Contents: Redis data (confirmations, blocks, abuse lists, counters, webhook
+# verifications) and the configuration and keys needed to rebuild the server.
+# Not included, on purpose: mail. No quarantine, no waiting-for-confirmation queue,
+# no Postfix queue, no logs (zero-data-retention policy). The code is on GitHub.
+#
+# Encrypted with GPG (AES-256) using the passphrase in /root/.catchall-backup-passphrase.
+# Without that passphrase the backup cannot be opened: keep a copy somewhere safe.
+set -euo pipefail
+umask 077
+
+OUT=/var/backups/catchall
+PASS=/root/.catchall-backup-passphrase
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+export GNUPGHOME="$WORK/gnupg"; mkdir -m 700 "$GNUPGHOME"
+
+[ -s "$PASS" ] || { echo "missing $PASS" >&2; exit 1; }
+
+# 1. Redis: a fresh snapshot (BGSAVE, then wait for LASTSAVE to change)
+before=$(redis-cli LASTSAVE)
+redis-cli BGSAVE >/dev/null
+for _ in $(seq 120); do
+    [ "$(redis-cli LASTSAVE)" != "$before" ] && break
+    sleep 1
+done
+[ "$(redis-cli LASTSAVE)" != "$before" ] || { echo "redis snapshot did not finish" >&2; exit 1; }
+cp /var/lib/redis/dump.rdb "$WORK/redis-dump.rdb"
+
+# 2. Configuration and keys (only paths that exist)
+PATHS=(
+    etc/catchall                 # webhook master key, stats sign-in, other service secrets
+    opt/catchall/dkim_keys       # per-domain DKIM private keys
+    etc/postfix etc/postsrsd.secret etc/default/postsrsd
+    etc/nginx etc/letsencrypt
+    etc/rspamd/local.d etc/rspamd/override.d
+    etc/redis/redis.conf
+    etc/systemd/system etc/systemd/journald.conf.d
+    etc/logrotate.d etc/rsyslog.d etc/fail2ban/jail.local etc/fail2ban/jail.d
+    etc/ssh/sshd_config.d
+    usr/local/bin usr/local/sbin
+    var/lib/catchall-stats
+    root/.ssh/github_deploy root/.ssh/github_deploy.pub
+    var/backups/catchall/RESTORE.txt
+)
+existing=()
+for p in "${PATHS[@]}"; do [ -e "/$p" ] && existing+=("$p"); done
+tar -C / -czf "$WORK/files.tar.gz" "${existing[@]}"
+
+# 3. Manifest, then one encrypted bundle
+{
+    echo "catchall.mx backup"
+    echo "created: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    echo "host: $(hostname)"
+    echo "redis keys: $(redis-cli DBSIZE)"
+    echo "git commit: $(git -C /opt/catchall rev-parse --short HEAD 2>/dev/null || echo unknown)"
+    echo "files:"; printf '  /%s\n' "${existing[@]}"
+} > "$WORK/MANIFEST.txt"
+tar -C "$WORK" -cf "$WORK/bundle.tar" MANIFEST.txt redis-dump.rdb files.tar.gz
+gpg --batch --yes --quiet --pinentry-mode loopback --passphrase-file "$PASS" \
+    --symmetric --cipher-algo AES256 -o "$WORK/bundle.tar.gpg" "$WORK/bundle.tar"
+
+# 4. Publish for the pull: replace atomically, readable by bkpull only
+install -m 640 -o root -g bkpull "$WORK/bundle.tar.gpg" "$OUT/.catchall-backup.tar.gpg.tmp"
+mv -f "$OUT/.catchall-backup.tar.gpg.tmp" "$OUT/catchall-backup.tar.gpg"
+( cd "$OUT" && sha256sum catchall-backup.tar.gpg > catchall-backup.sha256 && chgrp bkpull catchall-backup.sha256 && chmod 640 catchall-backup.sha256 )
+date -u +%Y-%m-%dT%H:%M:%SZ > "$OUT/last-success"; chgrp bkpull "$OUT/last-success"; chmod 640 "$OUT/last-success"
+echo "backup ready: $(du -h "$OUT/catchall-backup.tar.gpg" | cut -f1)"
