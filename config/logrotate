@@ -19,5 +19,7 @@
 	delaycompress
 	postrotate
 		/usr/lib/rsyslog/rsyslog-rotate
+		# Postfix writes this file itself (postlogd); a reload makes it reopen the new file
+		/usr/sbin/postfix reload >/dev/null 2>&1 || true
 	endscript
 }
