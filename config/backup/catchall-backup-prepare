@@ -54,7 +54,11 @@ PATHS=(
 )
 existing=()
 for p in "${PATHS[@]}"; do [ -e "/$p" ] && existing+=("$p"); done
-tar -C / -czf "$WORK/files.tar.gz" "${existing[@]}"
+# GNU tar exits 1 when a file changed while it was read (live stats/log files);
+# that copy is still usable, so only exit codes above 1 are failures.
+rc=0
+tar -C / --warning=no-file-changed -czf "$WORK/files.tar.gz" "${existing[@]}" || rc=$?
+[ "$rc" -le 1 ] || { echo "tar failed ($rc)" >&2; exit 1; }
 
 # 3. Manifest, then one encrypted bundle
 {
