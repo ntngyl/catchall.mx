@@ -1416,7 +1416,7 @@ def build_webhook_docs():
 
 # ------------------------------------------------------------------ privacy and status (trust pages)
 
-PRIVACY_REVIEWED = '2 December 2026'
+PRIVACY_REVIEWED = '3 December 2026'
 
 PRIVACY_KEPT = [
     ('Mail on its way through', 'While a message is being delivered it sits in the mail server\'s queue. Normally that is seconds. If the receiving side is down, it waits there and is retried for up to 5 days, then returned to the sender.'),
@@ -1431,6 +1431,7 @@ PRIVACY_KEPT = [
     ('Webhooks', 'A fingerprint of the domain and URL, for 30 days after the last delivery, to remember that the endpoint answered its challenge. The signing secret is calculated each time, not stored.'),
     ('Email tester', 'The verdict for your test (SPF, DKIM, DMARC, spam score), for 24 hours, so the report link works. The message itself is analysed and discarded.'),
     ('Website visits', 'The web server logs each request: a shortened IP address (1.2.3.4 is logged as 1.2.3.0), the page, the time, the browser\'s name and the referring page. These logs feed private visitor counts and are deleted after 90 days.'),
+    ('Backups', 'The configuration and the database of domains, confirmations, blocks and counters described above are backed up nightly to an offline copy kept by the administrator. Backups never contain mail or mail-server logs.'),
 ]
 
 # privacy@, abuse@ and postmaster@ are aliased in Postfix (/etc/postfix/catchall_aliases)
