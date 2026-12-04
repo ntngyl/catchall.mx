@@ -103,6 +103,7 @@ Forward Email is the better choice if:
 
 CatchAll.mx is the better choice if:
 - You want forwarding only, with nothing to sign up for and no plan to outgrow.
+- Your domain is brand new, was registered again after expiring, or ends in .xyz, .online or a similar ending: there is no waiting period here.
 - You want the mailbox owner to confirm before any mail is sent to them.
 - You prefer plain rules (catchall-route, catchall-block, catchall-only) over regular expressions.
 - You want a permissive licence (MIT) on the code.
