@@ -920,20 +920,21 @@ RIVALS = [
                   ('Attachments', 'https://improvmx.com/guides/what-are-the-allowed-attachments/'), ('DNS configuration', 'https://improvmx.com/guides/generic-dns-configuration/'),
                   ('Logging levels', 'https://improvmx.com/guides/privacy-logging-levels/'), ('Why not open source', 'https://improvmx.com/guides/why-are-you-not-open-source/')]),
     dict(slug='forward-email', name='Forward Email',
+         checked='4 December 2026',
          verdict='Forward Email is the closest thing to CatchAll.mx: its free plan is also configured with DNS TXT records. It does far more on top, including sending, mailboxes, regular expressions and webhooks, with paid plans from $3 a month.',
          theirs={
-             'Price': 'Free plan, then $3, $9 and $250 a month',
+             'Price': 'Free plan, then Enhanced Protection $3, Team $9 and Enterprise $250 a month',
              'Account': 'Their quick start begins with creating an account',
-             'Domains': 'Unlimited on the free plan',
+             'Domains': 'Unlimited on the free plan, with exceptions: a domain that expired in the last 90 days, was in use before, was transferred, or ends in .cc, .id, .jp, .online, .ws or .xyz needs a paid plan until it is 90 days old',
              'Addresses': 'Catch-all and single addresses on the free plan, with regular-expression matching',
-             'Volume': 'No inbound limit stated on the pages we read',
+             'Volume': 'Unlimited inbound on the free plan',
              'Message size': '50 MB attachment limit',
-             'Send as your domain': 'Yes, SMTP on all paid plans. The free plan is forwarding only.',
+             'Send as your domain': 'Yes, SMTP on all paid plans, starting at 300 messages a day (900 on Team) and rising with the domain\'s sending reputation. The free plan is forwarding only.',
              'Setup': '2 MX records and TXT records in the form forward-email=…',
              'DNS provider': 'Any; they publish steps for many registrars',
              'Where settings live': 'Free plan: public DNS TXT records, so forwarding addresses are publicly searchable. Paid plans keep them private.',
              'Confirmation': 'Not stated on the pages we read',
-             'Mail and logs': 'Forwarded mail is handled in memory and not stored. Error logs keep the envelope and headers, not the body.',
+             'Mail and logs': 'Forwarded mail is handled in memory and not stored. Error logs keep the envelope and headers, not the body, for 7 days; server logs are kept up to 30 days.',
              'Source code': 'Published on GitHub under BUSL-1.1 and MPL-2.0',
              'Extras': 'Several recipients per address and webhooks on the free plan; IMAP mailboxes and API on paid plans',
              'Support': 'Priority support from the $9 plan',
@@ -943,6 +944,7 @@ RIVALS = [
                'You want your forwarding addresses hidden from public DNS (their paid plans do this; neither free option does).',
                'You receive attachments larger than 20 MB.'],
          us=['You want forwarding only, with nothing to sign up for and no plan to outgrow.',
+             'Your domain is brand new, was registered again after expiring, or ends in .xyz, .online or a similar ending: there is no waiting period here.',
              'You want the mailbox owner to confirm before any mail is sent to them.',
              'You prefer plain rules (<code>catchall-route</code>, <code>catchall-block</code>, <code>catchall-only</code>) over regular expressions.',
              'You want a permissive licence (MIT) on the code.'],
@@ -994,9 +996,10 @@ def build_compare():
     for rv in RIVALS:
         name, short = rv['name'], rv.get('short', rv['name'])
         body = head(crumb, f'CatchAll.mx and {esc(name)} compared', esc(rv['verdict']))
+        checked = rv.get('checked', CHECKED)
         body += sec('Side by side', cmp_table(['CatchAll.mx', name], [OURS, rv['theirs']])
-                    + f'\n                <p class="soft">{esc(short)} details were read from their own website on {CHECKED} and will change. Their site is the authority; the sources are listed below.</p>',
-                    f'Checked {CHECKED}.')
+                    + f'\n                <p class="soft">{esc(short)} details were read from their own website on {checked} and will change. Their site is the authority; the sources are listed below.</p>',
+                    f'Checked {checked}.')
         body += sec('Which one fits', f'''
                 <h3>{esc(short)} is the better choice if</h3>
                 <ul>{''.join(f'<li>{x}</li>' for x in rv['them'])}</ul>
