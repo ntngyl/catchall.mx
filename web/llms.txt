@@ -13,6 +13,7 @@ Facts on this page were last reviewed on 25 November 2026.
 - [Free email DNS tools](https://catchall.mx/tools/): MX lookup, SPF checker, DKIM checker, DMARC checker, and an [email tester](https://catchall.mx/tools/email-tester/) that grades a real message (SPF, DKIM, DMARC, spam score)
 - [Inbound email webhooks](https://catchall.mx/docs/webhooks/): receive a domain's email as signed JSON POSTs, free, with one DNS record
 - [Blog](https://catchall.mx/blog/):
+  - [Gmail is ending "Send mail as": how to keep replying from your own domain](https://catchall.mx/blog/gmail-send-mail-as-ending/)
   - [Inbound email webhooks compared: what is still free in 2026](https://catchall.mx/blog/inbound-email-webhook-services-compared/)
   - [Receive email in your app without running a mail server](https://catchall.mx/blog/receive-email-in-your-app/)
   - [How to verify a DKIM signature, and why DKIM fails](https://catchall.mx/blog/how-to-verify-dkim-signature/)

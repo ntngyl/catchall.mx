@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gmail Is Ending &quot;Send Mail As&quot; in January 2027: What to Do Instead</title>
+    <meta name="description" content="From January 2027 Gmail drops &quot;Send mail as&quot; for non-Google addresses. Mail forwarded into Gmail keeps arriving, but replying as you@yourdomain.com needs a new setup. Free and paid options, step by step.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://catchall.mx/blog/gmail-send-mail-as-ending/">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://catchall.mx/blog/gmail-send-mail-as-ending/">
+    <meta property="og:title" content="Gmail Is Ending &quot;Send Mail As&quot; in January 2027: What to Do Instead">
+    <meta property="og:description" content="From January 2027 Gmail drops &quot;Send mail as&quot; for non-Google addresses. Mail forwarded into Gmail keeps arriving, but replying as you@yourdomain.com needs a new setup. Free and paid options, step by step.">
+    <meta property="og:image" content="https://catchall.mx/og-image.png">
+    <meta property="og:site_name" content="CatchAll.mx">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a0a0a'/%3E%3Cpath d='M8 12l8 6 8-6' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='8' y='10' width='16' height='12' rx='2' fill='none' stroke='%23ffffff' stroke-width='2.4'/%3E%3C/svg%3E">
+    <link rel="alternate" type="application/rss+xml" title="catchall.mx blog" href="/blog/feed.xml">
+    <link rel="stylesheet" href="/site.css?v=9">
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "Gmail is ending \"Send mail as\": how to keep replying from your own domain", "description": "From January 2027 Gmail drops \"Send mail as\" for non-Google addresses. Mail forwarded into Gmail keeps arriving, but replying as you@yourdomain.com needs a new setup. Free and paid options, step by step.", "datePublished": "2026-12-07", "dateModified": "2026-12-07", "mainEntityOfPage": "https://catchall.mx/blog/gmail-send-mail-as-ending/", "image": "https://catchall.mx/og-image.png", "inLanguage": "en", "author": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}, "publisher": {"@type": "Organization", "name": "catchall.mx", "url": "https://catchall.mx/"}}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "catchall.mx", "item": "https://catchall.mx/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://catchall.mx/blog/"}, {"@type": "ListItem", "position": 3, "name": "Gmail is ending \"Send mail as\": how to keep replying from your own domain", "item": "https://catchall.mx/blog/gmail-send-mail-as-ending/"}]}</script>
+</head>
+<body>
+    <header class="top">
+        <div class="wrap">
+            <a class="logo" href="/"><i></i>catchall.mx</a>
+            <nav><a href="/#setup">How it works</a><a href="/guides/">Setup guides</a><a href="/tools/">DNS tools</a><a href="/blog/" class=here>Blog</a><a class="cta" href="/setup/">Record builder</a></nav>
+        </div>
+    </header>
+    <main>
+        <section class="post-head"><div class="wrap">
+            <p class="crumbs"><a href="/">catchall.mx</a> / <a href="/blog/">Blog</a></p>
+            <h1>Gmail is ending "Send mail as": how to keep replying from your own domain</h1>
+            <p class="lede">From January 2027 Gmail drops "Send mail as" for non-Google addresses. Mail forwarded into Gmail keeps arriving, but replying as you@yourdomain.com needs a new setup. Free and paid options, step by step.</p>
+            <p class="meta"><time datetime="2026-12-07">7 December 2026</time></p>
+        </div></section>
+        <article class="post"><div class="wrap prose">
+<p>A common free setup for a personal domain looks like this: mail to <code>hello@yourdomain.com</code> is forwarded to a Gmail inbox, and Gmail's <b>Send mail as</b> setting lets you reply from <code>hello@yourdomain.com</code> without leaving Gmail. Google is removing the second half of that in <b>January 2027</b>.</p>
+<p>This article explains what is changing, what keeps working, and the ways to keep replying from your own address, free ones first. Everything was checked against the sources listed at the end on <b>4 December 2026</b>.</p>
+
+<h2>What Google is changing</h2>
+<p>Google's help page on the change says that starting January 2027, Gmail ends "Send as" support for third-party email addresses. Its timeline:</p>
+<table>
+    <tr><th>When</th><th>What happens</th></tr>
+    <tr><td>Q3 2026</td><td>Announcement; affected users see a notice in Gmail.</td></tr>
+    <tr><td>Q3 to Q4 2026</td><td>"Send as" for third-party accounts, Gmailify and POP fetching still work, but Gmail may restrict <em>new</em> setups.</td></tr>
+    <tr><td>January 2027</td><td>"Send as" for third-party accounts, Gmailify and POP fetching ("Check mail from other accounts") are removed.</td></tr>
+</table>
+<p>Not affected, in Google's words: Gmail-to-Gmail aliases and Google Workspace "Send as".</p>
+<p><b>Does it cover my own domain?</b> Google's examples are <code>@yahoo.com</code> and <code>@hotmail.com</code>, and it describes the change as applying to "third-party, non-Google email accounts". It does not mention custom domains by name. An address on your own domain whose mail is not hosted by Google Workspace is, by that description, a non-Google address, and ImprovMX and SMTP2GO both read the change that way. Plan as if your domain address is affected.</p>
+
+<h2>What keeps working</h2>
+<p><b>Forwarding into Gmail.</b> Google's FAQ answers this directly: you can still receive email forwarded to your Gmail address, and this "is independent of Gmail's 'Send as' feature". So if your domain forwards to Gmail with catchall.mx (or any other forwarder), mail keeps arriving exactly as before. Only <em>replying as your domain</em> needs a new plan.</p>
+<p>Also unchanged: other mail apps can still read your Gmail over IMAP, and the Gmail API keeps working. The first free option below depends on that.</p>
+
+<h2>Your options</h2>
+<table>
+    <tr><th>Option</th><th>Cost</th><th>Keeps the Gmail inbox</th><th>Reply as your domain</th></tr>
+    <tr><td>1. Mail app + a sending service</td><td>Free (with daily limits)</td><td>Yes</td><td>Yes, properly signed</td></tr>
+    <tr><td>2. Reply from your Gmail address</td><td>Free</td><td>Yes</td><td>No</td></tr>
+    <tr><td>3. A real mailbox for the domain</td><td>Paid, from about $1 a month</td><td>No, you move to the new mailbox</td><td>Yes</td></tr>
+</table>
+
+<h3>Option 1: a mail app plus a free sending service</h3>
+<p>Keep forwarding into Gmail, but read and write your mail in a mail app (Thunderbird, Apple Mail, or similar) instead of the Gmail website. The app reads your Gmail inbox as usual, and sends mail from <code>hello@yourdomain.com</code> through a separate sending (SMTP) service that is allowed to send for your domain.</p>
+<p>Free sending services with a plan that fits personal use:</p>
+<ul>
+    <li><b>SMTP2GO</b>: free plan of 1,000 emails a month, at most 200 a day, no card needed.</li>
+    <li><b>Brevo</b>: free plan of 300 emails a day for its SMTP relay.</li>
+</ul>
+<p>Either is far more than a person replies to in a day. Setting it up:</p>
+<ol>
+    <li><b>Sign up and add your domain</b> at the sending service. It shows you DNS records to add: usually a DKIM record and an addition to your SPF record.</li>
+    <li><b>Add those records at your DNS provider.</b> A domain has only one SPF record: if you already have one, add the service's <code>include:</code> to it instead of creating a second. The <a href="/tools/spf-checker/">SPF checker</a> and <a href="/tools/dkim-checker/">DKIM checker</a> show whether they are right. Leave your MX and <code>catchall-forward</code> records as they are; they handle incoming mail.</li>
+    <li><b>Copy the SMTP settings</b> the service gives you: server, port, username and password (or API key).</li>
+    <li><b>In Thunderbird:</b> add your Gmail account (Thunderbird signs in to Google directly). Then, in the account's settings, choose <b>Manage Identities</b> and add an identity with your domain address. As that identity's outgoing server, add a new SMTP server with the settings from step 3.</li>
+    <li><b>Send yourself a test</b> from the new identity to a different mailbox, and check that it arrives with your domain address as the sender. Our <a href="/tools/email-tester/">email tester</a> shows whether SPF, DKIM and DMARC pass.</li>
+</ol>
+<p>Apple Mail and most other desktop apps work the same way: an extra sender address on the Gmail account, with its own outgoing server. Replies then carry your domain's own DKIM signature, which is better for deliverability than "Send mail as" ever was: mail sent through Gmail's servers with a custom From address usually fails the domain's DMARC check, which is why some receivers flag it.</p>
+<p>The catch: you write replies in the app, not on gmail.com. Reading on gmail.com still works; only sending as your domain moves to the app.</p>
+
+<h3>Option 2: reply from your Gmail address</h3>
+<p>The zero-setup option. Mail to your domain still arrives in Gmail; you answer from your Gmail address. For a personal domain, a side project or sign-up addresses, that is often fine: most of what arrives at those addresses never needs a reply. The downside is that the other side sees your Gmail address, and further replies go there.</p>
+
+<h3>Option 3: a real mailbox for the domain</h3>
+<p>If the domain is your business's main address, a hosted mailbox is the simplest long-term answer: sending and receiving as your domain, everywhere, with nothing to wire together. Google says "Send as" keeps working on <b>Google Workspace</b>. Cheaper alternatives include <b>Zoho Mail Lite</b> (about $1 per user a month) and <b>Fastmail</b> (from $6 a month); Zoho's <em>free</em> plan does not allow IMAP or SMTP, so it works only in Zoho's own website and apps. With a mailbox you point the domain's MX records at the mail host instead of at a forwarder.</p>
+
+<h2>What to do before January</h2>
+<ul>
+    <li>If you use "Send mail as" today, it keeps working until the removal; Google may block <em>new</em> setups sooner. Do not count on adding a new one now.</li>
+    <li>Pick an option above and set it up before January, so replies never stop.</li>
+    <li>Leave forwarding as it is. Nothing changes for incoming mail.</li>
+    <li>Be careful with tools offering to bring "Send as" back in the browser. Google warns that such services often need your email password or sign-in tokens.</li>
+</ul>
+
+<h2>Where catchall.mx fits</h2>
+<p>catchall.mx only receives: it forwards every address at your domain to the inbox you already use, free and without an account, and that part is unaffected by Google's change. It does not send mail for you, so for replies use one of the options above. If your domain is not forwarding yet, the <a href="/setup/">setup page</a> builds the two DNS records it needs.</p>
+
+<h2>Sources</h2>
+<ul class="sources">
+    <li>Google: <a href="https://support.google.com/mail/answer/17101213">changes to third-party email account support in Gmail</a> (timeline, scope, forwarding FAQ, alternatives), <a href="https://support.google.com/mail/answer/22370">send emails from a different address or alias</a></li>
+    <li>ImprovMX: <a href="https://improvmx.com/guides/send-emails-using-gmail">sending with Gmail's "Send mail as"</a>, <a href="https://improvmx.com/guides/gmail-send-as-alternatives/">"Send as" alternatives</a></li>
+    <li>SMTP2GO: <a href="https://www.smtp2go.com/blog/gmail-send-mail-as-ending/">Gmail "Send mail as" ending</a>, <a href="https://www.smtp2go.com/pricing">pricing</a></li>
+    <li>Brevo: <a href="https://www.brevo.com/free-smtp-server/">free SMTP server</a></li>
+    <li>Zoho: <a href="https://www.zoho.com/mail/zohomail-pricing.html">Zoho Mail pricing</a></li>
+    <li>Fastmail price as listed by ImprovMX (link above).</li>
+</ul>
+        </div></article>
+    </main>
+    <footer>
+        <div class="wrap">
+            <span>catchall.mx is a small, free email forwarder.</span>
+            <nav>
+                <a href="/guides/">Setup guides</a>
+                <a href="/tools/">DNS tools</a>
+                <a href="/blog/">Blog</a>
+                <a href="/compare/">Compare</a>
+                <a href="/setup/">Record builder</a>
+                <a href="/status/">Status</a>
+                <a href="/privacy/">Privacy</a>
+                <a href="/report">Report abuse</a>
+                <a href="https://github.com/ntngyl/catchall.mx" target="_blank" rel="noopener">Source</a>
+            </nav>
+        </div>
+    </footer>
+    <script src="/tools.js?v=9" defer></script>
+</body>
+</html>

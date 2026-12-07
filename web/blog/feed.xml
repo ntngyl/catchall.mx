@@ -2,6 +2,8 @@
 <rss version="2.0"><channel>
   <title>catchall.mx blog</title><link>https://catchall.mx/blog/</link>
   <description>Email DNS, deliverability and forwarding notes from catchall.mx</description><language>en</language>
+  <item><title>Gmail is ending &quot;Send mail as&quot;: how to keep replying from your own domain</title><link>https://catchall.mx/blog/gmail-send-mail-as-ending/</link>
+    <guid>https://catchall.mx/blog/gmail-send-mail-as-ending/</guid><pubDate>Mon, 07 Dec 2026 00:00:00 +0000</pubDate><description>From January 2027 Gmail drops &quot;Send mail as&quot; for non-Google addresses. Mail forwarded into Gmail keeps arriving, but replying as you@yourdomain.com needs a new setup. Free and paid options, step by step.</description></item>
   <item><title>Inbound email webhooks compared: what is still free in 2026</title><link>https://catchall.mx/blog/inbound-email-webhook-services-compared/</link>
     <guid>https://catchall.mx/blog/inbound-email-webhook-services-compared/</guid><pubDate>Wed, 02 Dec 2026 00:00:00 +0000</pubDate><description>Mailgun, SendGrid, Postmark, CloudMailin, ImprovMX, Cloudflare Email Workers and Amazon SES: which ones still let you receive email as a webhook for free, and how they differ on payload, signing, retries and size.</description></item>
   <item><title>Receive email in your app without running a mail server</title><link>https://catchall.mx/blog/receive-email-in-your-app/</link>
