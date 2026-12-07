@@ -456,7 +456,7 @@ NATIVE = {
     'namecheap': dict(
         has=True, product='Email Forwarding', cost='Free',
         dns='Must use Namecheap DNS', multi='One inbox for the catch-all', routes='Yes, up to 100 forwarders',
-        intro='Namecheap\'s free <b>Email Forwarding</b> includes a catch-all. It sends everything to one inbox. (Namecheap\'s paid Private Email has a separate <b>Catch-all Mailbox</b> setting.)',
+        intro='Namecheap\'s free <b>Email Forwarding</b>, set up in the <b>Redirect Email</b> section of the domain page, includes a catch-all that redirects every address to one inbox. (Namecheap\'s paid Private Email has a separate <b>Catch-all Mailbox</b> setting.)',
         steps=[
             ('Switch the domain to Email Forwarding.', 'Open <b>Domain List</b>, click <b>Manage</b> next to the domain and go to <b>Advanced DNS</b>. Under <b>Mail Settings</b> choose <b>Email Forwarding</b> and click <b>Save all changes</b>. Namecheap sets the MX records itself.'),
             ('Add the catch-all.', 'Back on the <b>Domain</b> tab, scroll to <b>Redirect Email</b> and click <b>Add catch all</b>.'),
