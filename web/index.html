@@ -276,7 +276,7 @@
                     <table>
                         <thead><tr><th>Other switches</th><th>Default</th><th>What it does</th></tr></thead>
                         <tbody>
-                            <tr><td><code>catchall-limit=200</code></td><td>100</td><td>Emails forwarded per day, up to 500.</td></tr>
+                            <tr><td><code>catchall-limit=200</code></td><td>300</td><td>Emails forwarded per day, to set a lower limit (300 at most; subdomains share it).</td></tr>
                             <tr><td><code>catchall-spam=strict</code></td><td>moderate</td><td>Spam filter: strict, moderate or off.</td></tr>
                             <tr><td><code>catchall-size=5</code></td><td>20</td><td>Lower the largest message we accept, in MB. 20 is the most.</td></tr>
                         </tbody>
@@ -507,7 +507,7 @@
 
                     if (data.status === 'ready') {
                         const limit = (data.txt_records || {})['catchall-limit'];
-                        const perDay = (limit && limit.found && limit.valid) ? esc(limit.value) : '100 (default)';
+                        const perDay = (limit && limit.found && limit.valid) ? esc(limit.value) : '300 (default)';
                         html += item('info', `Daily limit: ${perDay} emails`, 'success');
                     }
                     const targets = data.targets || [];

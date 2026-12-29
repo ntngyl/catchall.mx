@@ -68,19 +68,21 @@ def _delivery(domain, cfg, targets, values):
     today = datetime.now().strftime('%Y-%m-%d')
     hour = datetime.now().strftime('%Y-%m-%d-%H')
 
-    # Daily limit for the domain (same rules as the policy daemon)
+    # Daily limit for the domain group (same rules as the policy daemon)
+    import limits
     raw = next((t.split('=', 1)[1].strip() for t in values if t.startswith('catchall-limit=')), '')
-    limit = max(1, min(int(raw), 500)) if raw.isdigit() else 100
-    used = int(r.get(f"limit:{domain}:{today}") or 0)
+    group, limit = limits.effective_limit(domain, int(raw) if raw.isdigit() else None)
+    used = limits.used_today(group)
+    shared = f" (shared with all of {group})" if group != domain else ''
     if used >= limit:
-        add('error', f"Today's limit is used up: {used} of {limit} emails. Further mail today gets a "
+        add('error', f"Today's limit is used up: {used} of {limit} emails{shared}. Further mail today gets a "
                      "'try again later' answer; most senders retry for a few days, so it usually arrives tomorrow.",
-            'Raise the limit with a catchall-limit= record (up to 500 a day).' if limit < 500 else None)
+            'Need more? Write to postmaster@catchall.mx: established domains can get a higher limit.')
     elif used >= limit * 0.8:
-        add('warning', f"{used} of today's {limit} emails used. Near the limit, mail is turned away until tomorrow.",
-            'Raise the limit with a catchall-limit= record (up to 500 a day).' if limit < 500 else None)
+        add('warning', f"{used} of today's {limit} emails used{shared}. Near the limit, mail is turned away until tomorrow.",
+            'Need more? Write to postmaster@catchall.mx: established domains can get a higher limit.')
     else:
-        add('success', f"{used} of today's {limit} emails used.")
+        add('success', f"{used} of today's {limit} emails used{shared}.")
 
     for t in targets:
         a = t['address']
@@ -205,14 +207,18 @@ def _check_forward(res, domain, result, issues):
     spam = next((t.split('=', 1)[1].strip() for t in values if t.startswith('catchall-spam=')), None)
     result['txt_records']['catchall-limit'] = (
         {'found': True, 'value': limit, 'valid': limit.isdigit()} if limit is not None
-        else {'found': False, 'default': '100'})
+        else {'found': False, 'default': '300'})
     result['txt_records']['catchall-spam'] = (
         {'found': True, 'value': spam, 'valid': spam in ('strict', 'moderate', 'off')} if spam is not None
         else {'found': False, 'default': 'moderate'})
     if limit is not None and not limit.isdigit():
-        _issue(issues, 'warning', f"catchall-limit=\"{limit}\" is not a number, so the default of 100 is used.")
-    elif limit is not None and int(limit) > 500:
-        _issue(issues, 'info', f"catchall-limit={limit} is above the maximum, so 500 a day is used.")
+        _issue(issues, 'warning', f"catchall-limit=\"{limit}\" is not a number, so the default of 300 is used.")
+    elif limit is not None:
+        import limits
+        _, allowed = limits.effective_limit(domain)
+        if int(limit) > allowed:
+            _issue(issues, 'info', f"catchall-limit={limit} is above this domain's maximum, so {allowed} a day is used. "
+                                   "Established domains can ask postmaster@catchall.mx for more.")
     if spam is not None and spam not in ('strict', 'moderate', 'off'):
         _issue(issues, 'warning', f"catchall-spam=\"{spam}\" is not valid. Use strict, moderate or off.")
 

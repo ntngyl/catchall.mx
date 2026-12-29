@@ -58,7 +58,7 @@ echo "postfix postfix/mailname string $MAIL_HOST" | debconf-set-selections
 apt-get update -qq
 apt-get install -y -qq postfix postsrsd redis-server rspamd unbound nginx certbot python3-certbot-nginx \
     python3-flask python3-redis python3-dnspython python3-dkim python3-requests python3-cryptography \
-    fail2ban git rsync gnupg curl netcat-openbsd dnsutils ssl-cert >/dev/null
+    fail2ban git rsync gnupg curl netcat-openbsd dnsutils ssl-cert publicsuffix >/dev/null
 note "done"
 
 # ---------------------------------------------------------------- code

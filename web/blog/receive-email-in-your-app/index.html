@@ -175,7 +175,7 @@ export async function POST(req) {
 
 <h2>Limits to know</h2>
 <ul>
-    <li>100 emails a day per domain by default, up to 500 with a <code>catchall-limit=</code> record.</li>
+    <li>300 emails a day per domain, subdomains included; established domains can ask for more.</li>
     <li>Messages up to 20 MB, attachments included.</li>
     <li>The URL must be <code>https://</code> on the standard port, with a host name that resolves to public addresses. Redirects are not followed.</li>
     <li>This receives mail only. To reply, send from your own email service to the <code>from</code> or <code>reply_to</code> address.</li>

@@ -134,10 +134,8 @@ def main():
     already_blocked = check_blocked_domains()
     logging.info(f"Analysis complete. Blocked {blocked_today} new domains. {len(already_blocked)} total blocked.")
 
-    # Clean up old entries (optional: keep blocked domains longer)
-    for key in r.keys('limit:*'):
-        r.delete(key)
-    logging.info("Cleaned up old rate limit counters")
+    # Rate-limit counters expire by themselves (dated keys with a TTL); deleting
+    # them here reset the daily limits every hour, so they are left alone.
 
 
 if __name__ == '__main__':

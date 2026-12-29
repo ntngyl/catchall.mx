@@ -9,7 +9,7 @@ published: 2026-12-02
 <h2>At a glance</h2>
 <div class="table-scroll"><table>
     <tr><th>Service</th><th>Inbound webhooks free?</th><th>Payload</th><th>Signed requests</th><th>Retries</th><th>Max size</th></tr>
-    <tr><td><b>catchall.mx</b></td><td>Yes. No account. 100 emails a day per domain, up to 500 with a DNS record.</td><td>JSON, attachments base64</td><td>HMAC-SHA256</td><td>Up to 5 days</td><td>20 MB</td></tr>
+    <tr><td><b>catchall.mx</b></td><td>Yes. No account. 300 emails a day per domain; more for established domains on request.</td><td>JSON, attachments base64</td><td>HMAC-SHA256</td><td>Up to 5 days</td><td>20 MB</td></tr>
     <tr><td><b>Mailgun</b></td><td>Free plan: 1 inbound route, 100 emails a day</td><td>JSON, form data, or raw MIME</td><td>HMAC-SHA256</td><td>8 hours</td><td>Not stated in the docs</td></tr>
     <tr><td><b>SendGrid</b> Inbound Parse</td><td>60-day trial (100 a day), then from $19.95/mo</td><td>Form data, or raw MIME</td><td>Optional: ECDSA signature or OAuth</td><td>Retried on 5xx, dropped after 3 days</td><td>30 MB</td></tr>
     <tr><td><b>Postmark</b> Inbound</td><td>Listed from the Pro plan, $16.50/mo</td><td>JSON, attachments base64</td><td>No; basic auth and IP allow-list</td><td>10 tries over about 10 hours</td><td>35 MB of attachments</td></tr>
@@ -51,7 +51,7 @@ published: 2026-12-02
 
 <h3>catchall.mx</h3>
 <p>Our service, for comparison. One TXT record (<code>catchall-webhook=https://…</code>) next to the MX record, at any DNS provider; no account, no card, no paid plan. JSON payload with decoded text, HTML, headers and base64 attachments, signed with HMAC-SHA256; failed posts stay in the mail queue and are retried for up to 5 days. Every address at the domain is accepted, and single addresses can go to their own webhook.</p>
-<p>The limits: 100 emails a day per domain by default (500 at most), 20 MB per message, receive-only, no raw MIME field, and no dashboard or message log: once your app accepts a message, nothing is kept. That suits side projects, internal tools and small products. If you need thousands of emails a day or a searchable history, one of the paid services above fits better. <a href="/blog/receive-email-in-your-app/">How to set it up, with code</a>.</p>
+<p>The limits: 300 emails a day per domain (more for established domains on request), 20 MB per message, receive-only, no raw MIME field, and no dashboard or message log: once your app accepts a message, nothing is kept. That suits side projects, internal tools and small products. If you need thousands of emails a day or a searchable history, one of the paid services above fits better. <a href="/blog/receive-email-in-your-app/">How to set it up, with code</a>.</p>
 
 <h2>How to choose</h2>
 <ul>

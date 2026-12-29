@@ -874,7 +874,7 @@ OURS = {
     'Account': 'None. Nothing to sign up for.',
     'Domains': 'No limit',
     'Addresses': 'Every address at the domain (catch-all), plus up to 25 single-address routes',
-    'Volume': '100 emails a day per domain by default, up to 500 with a DNS record. While the service is small there is also a shared hourly cap per mailbox provider.',
+    'Volume': '300 emails a day per domain (subdomains included); established domains can ask for more. While the service is small there is also a shared hourly cap per mailbox provider.',
     'Message size': '20 MB',
     'Send as your domain': 'No. Forwarding only.',
     'Setup': '1 MX record and 1 TXT record',
@@ -908,7 +908,7 @@ RIVALS = [
              'Support': 'Email and chat support; 99% uptime guarantee on the free plan',
          },
          them=['You want to send mail as your domain, not only receive it.',
-               'You need attachments over 20 MB, more than 100 emails a day without touching DNS, or a delivery log to look at.',
+               'You need attachments over 20 MB, more than 300 emails a day from day one, or a delivery log to look at.',
                'You want an API, webhooks, or support you can write to.',
                'You would rather not have your destination address visible in DNS.'],
          us=['You have several domains and do not want to pay to forward more than one.',
@@ -1098,7 +1098,7 @@ Every setting is a TXT record on the domain itself.
 | `catchall-route=sales:team@example.com` | Send one address to a different mailbox, or to its own webhook (`orders:https://yourapp.com/orders`). `*` works as a wildcard, for example `shop-*:orders@example.com`. Up to 25 routes. |
 | `catchall-block=old,promo-*` | Refuse mail to these addresses. Senders get a "550 address not accepted" reply. |
 | `catchall-only=hello,billing` | Accept only the listed addresses and refuse all others. |
-| `catchall-limit=200` | Emails forwarded per day for the domain. Default 100, maximum 500. |
+| `catchall-limit=200` | Emails forwarded per day for the domain, to set a lower limit. Default and maximum 300 (subdomains share it); established domains can ask postmaster@catchall.mx for more. |
 | `catchall-spam=strict` | Spam filtering level: `strict`, `moderate` (default) or `off`. |
 | `catchall-size=5` | Lower the largest accepted message, in MB. Default and maximum 20. |
 
@@ -1405,7 +1405,7 @@ def build_webhook_docs():
                     <li>Nothing is stored on our side: the email is posted and gone. While it waits for a retry it sits only in the mail server\'s own queue.</li>
                 </ul>''')
     q_html, q_ld = faq([
-        ('Is there a limit?', 'The same as forwarding: 100 emails a day per domain by default, up to 500 with a catchall-limit record.'),
+        ('Is there a limit?', 'The same as forwarding: 300 emails a day per domain, subdomains included. Established domains can ask for more.'),
         ('Can different addresses go to different webhooks?', 'Yes. Add catchall-route=orders:https://yourapp.com/orders (comma-separate several, * works as a wildcard). Mail for a routed address goes only to its own webhook; every other address follows catchall-webhook or catchall-forward. Each URL answers its own challenge and gets its own secret.'),
         ('How do I change the URL?', 'Change the TXT record. A new URL gets its own challenge and its own secret.'),
         ('Can I reply to the emails?', 'This only receives. Reply from your own mail system to the address in from or reply_to.'),

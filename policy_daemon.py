@@ -12,6 +12,7 @@ import logging
 from datetime import datetime
 from abuse import is_blocked_domain, is_blocked_target
 from routing import load_config, resolve, mailbox_hash
+import limits
 import settings
 
 # Configuration
@@ -20,8 +21,8 @@ REDIS_PORT = 6379
 POLICY_PORT = 10032
 
 # Limits
-DOMAIN_DEFAULT_LIMIT = 100   # emails/day per source domain when it sets no catchall-limit=
-DOMAIN_MAX_LIMIT = 500       # the most a domain may ask for with catchall-limit=
+# Per-domain daily limits live in limits.py (300/day for new domains, subdomains
+# counted together; catchall-limit= can only lower it)
 MAILBOX_DAILY_LIMIT = 500    # emails/day into one destination mailbox, all its domains together
 MAILBOX_HOURLY_LIMIT = 120   # hourly burst into one destination mailbox
 DEST_DAILY_LIMIT = 5000      # emails/day to one mailbox provider (gmail.com, outlook.com, ...), all users
@@ -43,7 +44,7 @@ def get_dns_config(domain):
     config = {
         'forward': None,
         'webhook': None,
-        'limit': DOMAIN_DEFAULT_LIMIT,
+        'limit': None,
         'spam': 'moderate',
         'size': MAX_SIZE_MB,
     }
@@ -59,7 +60,7 @@ def get_dns_config(domain):
                 config['webhook'] = txt.split('=', 1)[1].strip()
             elif txt.startswith('catchall-limit='):
                 try:
-                    config['limit'] = max(1, min(int(txt.split('=', 1)[1]), DOMAIN_MAX_LIMIT))
+                    config['limit'] = max(1, int(txt.split('=', 1)[1]))
                 except:
                     pass
             elif txt.startswith('catchall-size='):
@@ -77,32 +78,6 @@ def get_dns_config(domain):
         return 'tempfail'
     
     return config if (config['forward'] or config['webhook']) else None
-
-def check_rate_limit(domain, limit_per_day):
-    """Check and enforce rate limits"""
-    today = datetime.now().strftime('%Y-%m-%d')
-    
-    # Daily limit
-    day_key = f"limit:{domain}:{today}"
-    day_count = r.get(day_key)
-    if day_count and int(day_count) >= limit_per_day:
-        return False, "daily"
-    
-    # Minute limit (burst protection)
-    min_key = f"limit:{domain}:minute"
-    min_count = r.get(min_key)
-    if min_count and int(min_count) >= 10:
-        return False, "minute"
-    
-    # Increment both
-    pipe = r.pipeline()
-    pipe.incr(day_key)
-    pipe.expire(day_key, 86400)
-    pipe.incr(min_key)
-    pipe.expire(min_key, 60)
-    pipe.execute()
-
-    return True, "ok"
 
 def check_destination_limit(target):
     """
@@ -236,14 +211,14 @@ async def process_request(req):
         logging.warning(f"Blocked abusive forward target for {domain}: {config['forward']}")
         return "action=550 5.7.1 Domain blocked due to abuse\n\n"
 
-    # Check rate limits (per source domain)
-    rate_ok, limit_type = check_rate_limit(domain, config['limit'])
+    # Daily limit per domain group (the domain and its subdomains together)
+    rate_ok, limit_type, group, limit = limits.check_and_count(domain, config['limit'])
     if not rate_ok:
         if limit_type == "daily":
-            logging.info(f"Daily limit exceeded for {domain}")
-            return f"action=451 4.7.1 Daily limit ({config['limit']}) exceeded\n\n"
+            logging.info(f"Daily limit ({limit}) reached for {group} (via {domain})")
+            return f"action=451 4.7.1 Daily limit ({limit}) exceeded\n\n"
         else:
-            logging.info(f"Minute limit exceeded for {domain}")
+            logging.info(f"Minute limit exceeded for {group} (via {domain})")
             return "action=451 4.7.1 Too many emails per minute\n\n"
 
     # Destination limits: the mailbox this address actually goes to (after
